@@ -4,6 +4,8 @@ Um RPG de simulação de eras inspirado nos gêneros xianxia e xuanhuan. Nasça 
 
 ## Jogar
 
+[Jogar no navegador](https://igorbnp.github.io/cultivacao/) (edição publicada no GitHub Pages).
+
 O jogo roda em navegadores modernos, sem servidor de aplicação, conta, downloads de dependências ou telemetria. Depois de baixar o repositório:
 
 ```sh

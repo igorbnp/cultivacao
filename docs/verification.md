@@ -13,7 +13,7 @@ Meta: uma partida completa com progressão, escolhas materiais entre Xianxia e X
 | Regressão/fuzz | PASSOU | 480 comandos independentes em 12 seeds, mais 480 no teste autoral; entradas inválidas rejeitadas, invariantes e roundtrip. Revisão final isolada rejeitou 17 estados contraditórios. |
 | Maestria e balanceamento | PASSOU | Antes da correção 53 ações sem outra mecânica permitiam chegar ao último estágio. Após o gate, 24 de 24 jornadas em quatro alternativas e duas vias; spam de ataque não domina os duelos avançados (estágio 10: 12/24 vs 24/24 vitórias táticas). |
 | Controles reais | PASSOU | `node tests/browser-controls.mjs`: 41/41, Chromium, cliques, teclado, mercado, alquimia, formação, tesouro, técnica, batalha, viagem, morte, reinício, exportação/importação e conflito sequencial entre duas abas; zero exceções e pedidos externos. |
-| Jornada longa no navegador | PASSOU | `node tests/browser.mjs`: 37 verificações, 73 ações de progressão por cliques reais, ano 11.140.404, 141.650 bytes e histórico de nove blocos; recarga idêntica. Revisão visual subsequente focal em tablet. |
+| Jornada longa no navegador | PASSOU | `node tests/browser.mjs`: 40 verificações, 76 ações de progressão por cliques reais, ano 11.140.419, 141.785 bytes e histórico de nove blocos; visita à própria ruína e domínio Xuanhuan, recarga idêntica. |
 | Visual e acessibilidade focal | PASSOU | Capturas observadas em 375, 768 e 1440 px; sem overflow horizontal; alvos visíveis mínimos de 44 px; teste de texto ampliado e nome longo; mapa de 15 nós com conexões reais. Ajuste focal de tablet: Atlas 221 → 728 px em 768, sem overflow em cinco larguras e capturas 375/1440 idênticas antes/depois. |
 | Enxugar | PASSOU | Sete subprocessos independentes, checksums idênticos; medianas de 1,53 ms (+1 milhão) e 1,86 ms (+10 milhões), save de 146.238 bytes. Nenhuma micro-otimização especulativa. Ver [desempenho](performance.md). |
 
@@ -26,6 +26,7 @@ Meta: uma partida completa com progressão, escolhas materiais entre Xianxia e X
 - Reinício pós-morte exige decisão; importação inválida preserva progresso. Detecção de versão alterada em outra aba impede a sobrescrita no cenário sequencial ensaiado.
 - Clique de entrada em combate não deve deixar o inimigo fora da área visível; regressão validada. Ações colapsáveis, navegação e mapa do reino atual reduzem a densidade.
 - Código original, sem dados reais; nenhuma dependência de execução externa obrigatória.
+- CI inicial executou matriz duplicada por push e PR na mesma branch; restringimos push à main para manter a mesma matriz de quatro testes por PR, sem reduzir cobertura.
 
 ## Limites
 

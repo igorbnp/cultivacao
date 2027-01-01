@@ -15,6 +15,22 @@ let lastMapRealm = null;
 const format = value => typeof value === 'number' && Number.isFinite(value) ? nf.format(value) : String(value ?? '—');
 const realmName = realm => ['Mortal', 'Imortal', 'Superior'][realm] ?? format(realm);
 const display = value => value === undefined || value === null || value === '' ? '—' : format(value);
+// Rótulos de apresentação: os identificadores do motor e os saves não mudam.
+const EVENT_LABELS = Object.freeze({
+  alliance: 'Aliança', calamity: 'Calamidade', cosmic: 'Evento cósmico',
+  decline: 'Declínio', dynasty: 'Mudança de dinastia', founding: 'Fundação',
+  legacy: 'Legado', migration: 'Migração', omens: 'Presságio', peace: 'Paz',
+  pilgrimage: 'Peregrinação', prosperity: 'Prosperidade', ruin: 'Ruínas',
+  succession: 'Sucessão', trade: 'Comércio', unrest: 'Agitação', war: 'Guerra',
+  'disciple-death': 'Morte de discípulo',
+  jornada: 'Jornada', origem: 'Origem', morte: 'Morte', era: 'Era',
+  cultivo: 'Cultivo', 'ascensão': 'Ascensão', reinos: 'Reinos',
+  'tribulação': 'Tribulação', caminho: 'Caminho', 'domínio': 'Domínio',
+  seitas: 'Seitas', 'ruínas': 'Ruínas', legado: 'Legado', 'mecânica': 'Mecânica',
+  combate: 'Combate', maestria: 'Maestria', marco: 'Marco'
+});
+const eventKindLabel = kind => Object.hasOwn(EVENT_LABELS, kind) ? EVENT_LABELS[kind] : String(kind ?? '');
+
 
 function make(tag, className, value) {
   const el = document.createElement(tag);
@@ -328,7 +344,7 @@ function renderChronicle(events) {
     const item = make('li', 'chronicle-item');
     const year = make('time', null, 'Ano ' + display(event.year));
     const body = make('div', 'chronicle-body');
-    if (event.kind) body.append(make('span', 'chronicle-kind', event.kind));
+    if (event.kind) body.append(make('span', 'chronicle-kind', eventKindLabel(event.kind)));
     body.append(make('p', null, event.text));
     item.append(year, body);
     list.append(item);
@@ -383,7 +399,7 @@ function render(view) {
     const body = make('div','chronicle-body');
     body.append(make('p','chronicle-kind', format(epoch.count) + ' acontecimentos compactados'));
     const kinds = Array.isArray(epoch.kinds) ? epoch.kinds : [];
-    if (kinds.length) body.append(make('p','muted',kinds.map(k=>k.kind+': '+format(k.count)).join(' · ')));
+    if (kinds.length) body.append(make('p','muted',kinds.map(k=>eventKindLabel(k.kind)+': '+format(k.count)).join(' · ')));
     for (const [name,event] of [['Primeiro',epoch.first],['Último',epoch.last]]) {
       if (event) body.append(make('p',null,name+' · Ano '+display(event.year)+' · '+display(event.text)));
     }
