@@ -1,47 +1,39 @@
-# Cultivação · Crônicas da ascensão
+# Cultivação · Mundo vivo
 
-Um RPG de simulação de eras inspirado nos gêneros xianxia e xuanhuan. Nasça mortal, desenvolva seu cultivo e deixe um legado em um mundo que continua mudando enquanto você medita. A criação, as regiões, os personagens, os eventos e as ilustrações são originais.
+RPG de simulação em 2D, com tempo autônomo, território procedural, habitantes e recursos materiais. Esta é a reconstrução da versão incremental 0.1; a estrutura e regras da 0.2 não tratam Xianxia como uma etapa a ser convertida em Xuanhuan. O mundo, os personagens, os nomes e as ilustrações são originais.
 
-## Jogar
+## Jogar a candidata 0.2 localmente
 
-[Jogar no navegador](https://igorbnp.github.io/cultivacao/) (edição publicada no GitHub Pages).
-
-O jogo roda em navegadores modernos, sem servidor de aplicação, conta, downloads de dependências ou telemetria. Depois de baixar o repositório:
+Depois de baixar este branch:
 
 ```sh
 python3 -m http.server 8080
 ```
 
-Abra <http://localhost:8080>. No Windows, se o Python foi instalado pelo launcher, use `py -m http.server 8080`. Não abra `index.html` como `file://`: os módulos JavaScript e a gravação por origem precisam de HTTP.
+Abra <http://localhost:8080/simulator/>. No Windows, use `py -m http.server 8080` se o launcher estiver disponível. Não abra os módulos por `file://`. O jogo não exige conta, serviço externo, download de dependências em runtime ou telemetria.
 
-Escolha seu nome e a semente, leia **Como jogar** e comece. A mesma semente e as mesmas escolhas reproduzem o mundo. Prepare as tribulações e preste atenção à longevidade. As seitas e os discípulos não ficam congelados durante longas reclusões. Você pode continuar a linhagem depois da morte, ou criar um novo mundo. A via Xuanhuan é opcional.
+Escolha a cosmologia ao criar a jornada (Xianxia ou Xuanhuan). O objetivo inicial é sobreviver e alcançar um primeiro avanço real de poder; o mapa é navegável pelo teclado e mouse, o tempo pode ser pausado e acelerado. Interaja com locais, habitantes e estoques concretos em vez de escolher ações globais que concedam recompensas imediatamente.
 
-Exporte o save periodicamente. O progresso automático fica no armazenamento do navegador, associado à origem; não é sincronizado entre dispositivos. Importação e restauração usam versões validadas do estado.
+**Escopo:** a 0.2 é o primeiro território vivo. Escalas planetárias/cósmicas, gestão institucional profunda e milhões de anos causalmente simulados são o objetivo futuro, não uma promessa desta fatia. Veja [contrato de arquitetura](docs/architecture-v02.md), [pesquisa de novels e simuladores](docs/research-v02.md) e [provas 0.2](docs/verification-v02.md).
 
-## Sistemas da versão inicial
+## Versão legada 0.1
 
-- Cultivo, longevidade, estágios, saúde, tribulações, ascensão e sucessão.
-- Mundo procedural em três planos, com regiões ligadas, civilizações e economia que evolui por acontecimentos.
-- Seitas, discípulos, relações, fundações, ruínas, linhagens e crônica.
-- Mercado, coleta, alquimia, técnicas, tesouros e formações.
-- Combate tático por turnos, habilidade, foco, defesa, cura e retirada.
-- Xuanhuan: leis cósmicas, domínio, técnicas e regiões exclusivas; a via Xianxia continua disponível.
-- Interface adaptada a telas estreitas, com modo de texto maior, mapa, tutorial e grupos recolhíveis.
+A versão incremental inicial continua no [GitHub Pages](https://igorbnp.github.io/cultivacao/) e na raiz local. A chave e o formato de save 0.2 são separados; não há conversão automática de mundos incompatíveis. Exporte a partida desejada para preservação e transferência manual. A versão 0.1 é mantida como referência de origem e contraprova de profundidade, não como equivalente da nova simulação.
 
-O projeto é uma primeira versão jogável, não o jogo definitivo. A densidade narrativa, o balanceamento de longo prazo e novas cosmologias devem evoluir com partidas humanas e novas provas. O motor usa acontecimentos e compactação das eras, não a simulação individual de cada dia ou de cada integrante das populações. Não há dependência de IA em execução.
-
-## Engenharia e provas
+## Engenharia
 
 ```sh
 npm test
-npm run test:browser
-npm run test:controls
-npm run bench
+npm run test:sim
+npm run test:sim:browser
+npm run bench:sim
+npm run stress:sim
+node tests/anti-clicker-v01.mjs
 ```
 
-A suíte de núcleo exige Node.js 22 ou posterior. O ensaio real de navegador usa Chromium instalado (configure `CHROMIUM` se necessário) e salva capturas e arquivos sintéticos em um perfil temporário, sem acessar seu histórico de navegação.
+Node.js 22 ou posterior. O último comando é uma contraprova explícita da versão legada, não um critério de aprovação. A prova de interface usa Chromium instalado e perfis temporários, sem acessar partidas reais.
 
-- [Arquitetura, escopo e critérios](docs/architecture.md)
-- [Pesquisa e referências](docs/research.md)
-- [Provas da entrega](docs/verification.md)
-- [Desempenho medido](docs/performance.md)
+- [Documentação legada 0.1](docs/architecture.md)
+- [Pesquisa 0.1](docs/research.md)
+- [Provas 0.1](docs/verification.md)
+- [Desempenho 0.1](docs/performance.md)

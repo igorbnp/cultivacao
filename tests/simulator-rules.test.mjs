@@ -54,15 +54,15 @@ test('Xianxia: two legitimate routes and no Qi-only or study-only advancement',(
   const before=clone(p);assert.equal(explainPractice('xianxia',p,s,'advance').ok,true);assert.deepEqual(p,before);
   const r=applyPractice('xianxia',p,s,'advance');assert.equal(r.advanced,true);assert.match(r.message,/contemplativa/);
   assert.equal(p.progress.rank,1);assert.equal(p.progress.mastery,0);
-  assert.equal(p.energy,64);assert.equal(p.inventory.ore,8);
+  assert.equal(p.energy,64);assert.equal(p.inventory.ore,8);assert.equal(p.inventory.herbs,5);
   unchangedFailure(applyPractice,'xianxia',p,s,'advance'); // next stage not free
 
   const q=actor();practice('xianxia',q,school(),'train',3);
   practice('xianxia',q,school(),'study');
-  assert.equal(q.progress.insight,4);assert.equal(q.progress.body,6);assert.equal(q.progress.mastery,7);
+  assert.equal(q.progress.insight,4);assert.equal(q.progress.body,6);assert.equal(q.progress.mastery,6);
   unchangedFailure(applyPractice,'xianxia',q,school(),'advance');
   const d=applyPractice('xianxia',q,sanctum(),'advance');assert.equal(d.advanced,true);assert.match(d.message,/disciplinada/);
-  assert.equal(q.progress.rank,1);assert.notDeepEqual(q.progress,p.progress);
+  assert.equal(q.progress.rank,1);assert.equal(q.inventory.herbs,6);assert.equal(q.inventory.coins,194);assert.notDeepEqual(q.progress,p.progress);
   const study=actor();practice('xianxia',study,school(),'study',3);
   assert.equal(study.progress.power,0);unchangedFailure(applyPractice,'xianxia',study,s,'advance');
 });
@@ -219,4 +219,57 @@ test('deterministic rules: replay of identical decisions produces identical stat
     return {a,m,enemy}
   }
   assert.deepEqual(play(),play())
+});
+
+
+test('contemplative advancement needs a physical stabilizer; sanctuary alone cannot open the chain',()=>{
+  const hermit=actor('xianxia',{inventory:inventory({herbs:0})}),s=sanctum();
+  practice('xianxia',hermit,s,'train',2);practice('xianxia',hermit,s,'study',2);
+  unchangedFailure(applyPractice,'xianxia',hermit,s,'advance');
+  assert.match(explainPractice('xianxia',hermit,s,'advance').message,/erva/i);
+  assert.equal(hermit.progress.rank,0)
+});
+test('discipline charges a real school tuition, conserved with school treasury',()=>{
+  const pupil=actor(),s=school(),before=pupil.inventory.coins+s.stock.coins;
+  assert.equal(applyPractice('xianxia',pupil,s,'train').ok,true);
+  assert.ok(pupil.inventory.coins<200,'the institutional path cannot be free');
+  assert.ok(s.stock.coins>200);
+  assert.equal(pupil.inventory.coins+s.stock.coins,before)
+});
+test('village trade uses finite local stock and treasury without minting value',()=>{
+  const buyer=actor(),village=site('village');
+  const beforeCoins=buyer.inventory.coins+village.stock.coins,beforeFood=buyer.inventory.food+village.stock.food;
+  assert.ok(price(village,'food').buy>0);
+  assert.equal(applyTrade(buyer,village,'food',2,'buy').ok,true);
+  assert.equal(buyer.inventory.coins+village.stock.coins,beforeCoins);
+  assert.equal(buyer.inventory.food+village.stock.food,beforeFood)
+});
+
+
+test('tuition failure is atomic; study is free but never gives school mastery',()=>{
+  const s=school(),p=actor('xianxia',{inventory:inventory({coins:1})});
+  assert.deepEqual(explainPractice('xianxia',p,s,'train').needed,{coins:2});
+  unchangedFailure(applyPractice,'xianxia',p,s,'train');
+  practice('xianxia',p,s,'study',4);assert.equal(p.progress.mastery,0);assert.equal(p.inventory.coins,1);
+  const full=site('school',{coins:1000}),rich=actor();
+  unchangedFailure(applyPractice,'xianxia',rich,full,'train');
+  const aliased=school();unchangedFailure(applyPractice,'xianxia',actor('xianxia',{inventory:aliased.stock}),aliased,'train')
+});
+test('contemplative rank cost scales, cannot substitute chanting for goods',()=>{
+  const s=sanctum();
+  for(let rank=0;rank<4;rank++){
+    const p=actor('xianxia',{inventory:inventory({herbs:rank})});
+    Object.assign(p.progress,{rank,power:100,insight:28});
+    const preview=explainPractice('xianxia',p,s,'advance');
+    assert.deepEqual(preview.needed,{herbs:rank+1});
+    unchangedFailure(applyPractice,'xianxia',p,s,'advance');
+    p.inventory.herbs++;assert.match(explainPractice('xianxia',p,s,'advance').message,new RegExp(rank+1+' erva'));
+    assert.equal(applyPractice('xianxia',p,s,'advance').advanced,true);assert.equal(p.inventory.herbs,0)
+  }
+});
+test('tuition can circulate back via sale at the actual school ledger',()=>{
+  const s=school(),p=actor(),total=s.stock.coins+p.inventory.coins;
+  practice('xianxia',p,s,'train',3);assert.equal(p.inventory.coins,194);assert.equal(s.stock.coins,206);
+  assert.equal(applyTrade(p,s,'food',1,'sell').ok,true);assert.ok(p.inventory.coins>194);
+  assert.equal(s.stock.coins+p.inventory.coins,total)
 });

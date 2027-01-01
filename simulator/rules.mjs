@@ -41,7 +41,7 @@ export const CRAFT_RECIPE=Object.freeze({
 function own(obj,key){return typeof key==='string'&&Object.hasOwn(obj,key)}
 function int(v,min=0,max=MAX_INT){return Number.isSafeInteger(v)&&v>=min&&v<=max}
 function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v))}
-function reject(message){return {ok:false,message}}
+function reject(message,extra={}){return {ok:false,message,...extra}}
 function permit(message,extra={}){return {ok:true,message,...extra}}
 function record(x){return x!==null&&typeof x==='object'&&!Array.isArray(x)}
 function validProfile(id){return own(PROFILES,id)}
@@ -54,7 +54,7 @@ function validActor(actor){
 }
 function validAnyProgress(p){return record(p)&&PROGRESS_FIELDS.every(k=>int(p[k],0,k==='rank'?4:k==='strain'?100:MAX_PROGRESS))}
 function validMarket(site){
-  return record(site)&&site.kind==='market'&&validInventory(site.stock)&&validInventory(site.capacity)&&
+  return record(site)&&['market','village','school'].includes(site.kind)&&validInventory(site.stock)&&validInventory(site.capacity)&&
     primitiveItems.every(k=>site.stock[k]<=site.capacity[k])
 }
 function addProgress(p,delta){
@@ -82,11 +82,11 @@ function practicePlan(profileId,actor,site,kind){
   if(!validProfile(profileId)||!validActor(actor)||!validProgress(profileId,actor.progress))return reject('Perfil ou personagem inválido.');
   if(!record(site)||!['train','study','advance'].includes(kind))return reject('Prática ou local inválido.');
   const p=actor.progress,zone=site.kind,isXianxia=profileId==='xianxia';
-  let cost=0,ore=0,delta=null,advance=false,message='',damage=0,powerLoss=0;
+  let cost=0,ore=0,herbs=0,coins=0,delta=null,advance=false,message='',damage=0,powerLoss=0;
   if(kind==='train'){
     if(isXianxia){
       if(zone==='sanctum'){cost=8;delta={power:6,body:1,strain:5};message='No santuário, o fluxo de Qi é forte, mas exige cuidado.'}
-      else if(zone==='school'){cost=6;delta={power:4,body:2,mastery:2,strain:2};message='A escola ensina uma circulação de Qi mais estável.'}
+      else if(zone==='school'){cost=6;coins=2;delta={power:4,body:2,mastery:2,strain:2};message='A escola treina a circulação de Qi com taxa de treino para sua caixa.'}
       else return reject('O cultivo exige a escola ou o santuário.')
     }else{
       if(zone==='workshop'){cost=9;ore=1;delta={power:6,body:4,mastery:1,strain:4};message='Na oficina, o catalisador transforma-se em éter integrado ao corpo.'}
@@ -95,7 +95,7 @@ function practicePlan(profileId,actor,site,kind){
     }
   }else if(kind==='study'){
     if(isXianxia){
-      if(zone==='school'){cost=5;delta={insight:4,mastery:1,strain:-3};message='O estudo esclarece os princípios da circulação interior.'}
+      if(zone==='school'){cost=5;delta={insight:4,strain:-3};message='O estudo esclarece os princípios da circulação interior.'}
       else if(zone==='sanctum'){cost=4;delta={insight:3,strain:-4};message='A contemplação reduz a tensão e aprofunda a compreensão.'}
       else return reject('A compreensão exige a escola ou o santuário.')
     }else{
@@ -115,13 +115,17 @@ function practicePlan(profileId,actor,site,kind){
       const disciplined=p.body>=g.body&&p.mastery>=g.mastery&&p.insight>=Math.ceil(g.insight/3);
       if(!deep&&!disciplined)return reject('Compreenda '+g.insight+' pontos de princípio, ou pratique disciplina (corpo '+g.body+', domínio '+g.mastery+', compreensão '+Math.ceil(g.insight/3)+').');
       cost=12;
-      const pressure=Math.max(0,p.strain-(16+5*p.rank))+Math.max(0,actor.hunger-65)+Math.max(0,50-actor.health);
+      // A disciplina já estabiliza a circulação. A contemplação pura precisa
+      // queimar ervas reais de acordo com o estágio da travessia.
+      herbs=disciplined?0:1+p.rank;
+      const stability=disciplined?Math.min(12,Math.floor((p.body+p.mastery)/8)):3*herbs;
+      const pressure=Math.max(0,p.strain-(16+5*p.rank)-stability)+Math.max(0,actor.hunger-65)+Math.max(0,50-actor.health);
       if(pressure>20){
         damage=clamp(Math.ceil(pressure/3),4,22);powerLoss=Math.max(1,Math.ceil(g.power*0.15));delta={strain:-10};
         message='A tribulação falha sob tensão excessiva: perde '+damage+' de vitalidade e '+powerLoss+' de Qi.'
       }else{
         advance=true;damage=pressure>0?Math.ceil(pressure/4):0;delta={body:1,strain:-10};
-        message='A fundação espiritual se estabiliza pela via '+(deep?'contemplativa':'disciplinada')+'.'+(damage?' A travessia custa '+damage+' de vitalidade.':'')
+        message='A fundação espiritual se estabiliza pela via '+(disciplined?'disciplinada':'contemplativa')+'.'+(damage?' A travessia custa '+damage+' de vitalidade.':'')
       }
     }else{
       if(zone!=='workshop')return reject('O núcleo material deve ser ancorado na oficina.');
@@ -140,28 +144,35 @@ function practicePlan(profileId,actor,site,kind){
     }
   }
   const effort=checkEffort(actor,cost);if(effort)return reject(effort);
-  if(actor.inventory.ore<ore)return reject('Falta minério para o catalisador.');
+  if(actor.inventory.ore<ore)return reject('Falta minério para o catalisador.',{needed:{ore}});
+  if(actor.inventory.herbs<herbs)return reject('A via contemplativa exige '+herbs+' erva(s) para estabilizar a tribulação.',{needed:{herbs}});
+  if(coins){
+    if(!validMarket(site)||actor.inventory===site.stock||actor.inventory===site.capacity||site.stock===site.capacity)return reject('A caixa da escola não é válida.');
+    if(actor.inventory.coins<coins)return reject('O treino escolar custa '+coins+' moedas.',{needed:{coins}});
+    if(site.stock.coins>site.capacity.coins-coins)return reject('A caixa da escola está cheia; a taxa de treino não pode ser recebida.')
+  }
   if(kind!=='advance'&&!Object.entries(delta).some(([k,v])=>v>0&&p[k]<(k==='strain'?100:MAX_PROGRESS)||v<0&&p[k]>0))
     return reject('A prática já atingiu o limite de desenvolvimento.');
   // Prevent a preview that would promise movement above the defined rank ceiling.
-  return permit(message,{plan:{cost,ore,delta,advance,damage,powerLoss}})
+  return permit(message,{plan:{cost,ore,herbs,coins,delta,advance,damage,powerLoss}})
 }
 /** Consulta pura para interface e IA; nenhuma reserva ou mutação de estado. */
 export function explainPractice(profileId,actor,site,kind){
   const result=practicePlan(profileId,actor,site,kind);
   if(!result.ok)return result;
-  const {cost,ore,delta,damage}=result.plan;
+  const {cost,ore,herbs,coins,delta,damage}=result.plan;
   const props=Object.entries(delta).map(([k,v])=>{
     const labels={power:PROFILES[profileId].powerName,body:'corpo',mastery:'domínio',insight:'compreensão',strain:'tensão'};
     return (v>0?'+':'')+v+' '+labels[k]
   });
-  return permit(result.message+' Custo: '+cost+' energia'+(ore?' e '+ore+' minério':'')+'. '+props.join(' · ')+(damage?' · risco previsto: '+damage+' vitalidade':'')+'.')
+  return permit(result.message+' Custo: '+cost+' energia'+(ore?' e '+ore+' minério':'')+(herbs?' e '+herbs+' erva(s)':'')+(coins?' e '+coins+' moedas':'')+'. '+props.join(' · ')+(damage?' · risco previsto: '+damage+' vitalidade':'')+'.')
 }
 export function applyPractice(profileId,actor,site,kind){
   const result=practicePlan(profileId,actor,site,kind);
   if(!result.ok)return result;
-  const {cost,ore,delta,advance,damage,powerLoss}=result.plan;
-  actor.energy-=cost;actor.inventory.ore-=ore;
+  const {cost,ore,herbs,coins,delta,advance,damage,powerLoss}=result.plan;
+  actor.energy-=cost;actor.inventory.ore-=ore;actor.inventory.herbs-=herbs;
+  if(coins){actor.inventory.coins-=coins;site.stock.coins+=coins}
   addProgress(actor.progress,delta);
   if(powerLoss)actor.progress.power=Math.max(0,actor.progress.power-powerLoss);
   if(damage)actor.health=Math.max(0,actor.health-damage);
@@ -204,7 +215,7 @@ export function price(site,item){
 function tradePlan(actor,site,item,qty,direction){
   if(!validActor(actor))return reject('Dados do personagem inválidos.');
   if(actor.health===0)return reject('O personagem está morto.');
-  if(!validMarket(site))return reject('A troca exige um mercado com estoque e caixa válidos.');
+  if(!validMarket(site))return reject('A troca exige mercado, aldeia ou escola com estoque e caixa válidos.');
   if(!own(BASE_PRICE,item)||!int(qty,1,MAX_TRADE_QUANTITY)||!['buy','sell'].includes(direction))
     return reject('Mercadoria, quantidade ou direção inválida.');
   // Aliases would mutate the same ledger twice and violate conservation.

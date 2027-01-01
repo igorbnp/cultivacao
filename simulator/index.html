@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cultivação · Mundo vivo: simulador de uma linhagem em um mundo persistente.">
+  <title>Cultivação · Mundo vivo</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body data-profile="xianxia">
+<a class="skip-link" href="#main">Ir ao jogo</a>
+<header class="sim-header">
+  <a class="sim-brand" href="../index.html"><span class="brand-seal" aria-hidden="true">山</span><span><strong>Cultivação</strong><small>Mundo vivo · 0.2</small></span></a>
+  <div id="timebar" class="timebar" hidden>
+    <div class="world-clock" aria-label="Data do mundo"><span id="era-label">Ano 1</span><strong id="clock-label">Dia 1 · 00:00</strong></div>
+    <div class="time-controls" role="group" aria-label="Controle do tempo">
+      <button type="button" id="toggle-play" aria-pressed="false">▶ Continuar</button>
+      <button type="button" id="single-step" aria-label="Avançar uma hora">+1h</button>
+      <div class="speed-control" role="group" aria-label="Velocidade da simulação">
+        <button type="button" data-speed="1" aria-pressed="true">1×</button>
+        <button type="button" data-speed="4" aria-pressed="false">4×</button>
+        <button type="button" data-speed="16" aria-pressed="false">16×</button>
+      </div>
+    </div>
+  </div>
+  <div class="sim-tools">
+    <button type="button" id="export-save" hidden>Exportar</button>
+    <button type="button" id="import-save" hidden>Importar</button>
+    <button type="button" id="reload-save" hidden>Recarregar save</button>
+    <button type="button" id="new-world" hidden>Nova jornada</button>
+    <a href="../index.html" class="legacy-link">Versão 0.1</a>
+  </div>
+</header>
+<main id="main">
+  <div class="feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+  <section id="onboarding" class="onboarding">
+    <div class="onboarding-copy">
+      <p class="eyebrow">Uma vida dentro de um mundo que nunca para</p>
+      <h1>O caminho nasce de suas escolhas.</h1>
+      <p>Explore, encontre mestres e rivais, aprenda a viver e alcance o poder. Enquanto você treina, outros habitantes trabalham, viajam e escrevem a própria história.</p>
+      <form id="start-form">
+        <fieldset class="profile-picker">
+          <legend>Escolha a tradição desta jornada</legend>
+          <label class="profile-card">
+            <input type="radio" name="profile" value="xianxia" checked>
+            <span><strong>Xianxia</strong><small id="desc-xianxia">O caminho da disciplina e da ascensão espiritual.</small></span>
+          </label>
+          <label class="profile-card">
+            <input type="radio" name="profile" value="xuanhuan">
+            <span><strong>Xuanhuan</strong><small id="desc-xuanhuan">O domínio da força, artefatos e leis do mundo.</small></span>
+          </label>
+        </fieldset>
+        <label for="character-name">Nome do viajante</label>
+        <input id="character-name" type="text" value="" placeholder="Seu nome nesta vida" maxlength="60" autocomplete="off" required>
+        <label for="world-seed">Semente do mundo</label>
+        <div class="field-row"><input id="world-seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric" required><button type="button" id="random-seed">Sortear</button></div>
+        <button type="submit" class="primary-button">Entrar no mundo</button>
+        <button type="button" id="import-start">Importar jornada de 0.2</button>
+        <button type="button" id="continue-local" hidden>Continuar jornada salva</button>
+      </form>
+      <details class="help-box">
+        <summary>Como jogar</summary>
+        <p>Use WASD ou setas para andar (uma hora por passo enquanto pausado). Simulação pausada no início; pressione Continuar para acompanhar a viagem e as tarefas. Clique no terreno para definir um destino; selecione uma pessoa ou local para interagir. O tempo passa na simulação, pode ser pausado e acelerado. A jornada é salva neste navegador e exportável.</p>
+      </details>
+    </div>
+    <div class="onboarding-illustration" aria-hidden="true"></div>
+  </section>
+  <section id="simulator" hidden aria-label="Mundo de simulação">
+    <div class="sim-layout">
+      <section class="map-panel" aria-label="Mapa interativo">
+        <div class="map-toolbar">
+          <div><p class="eyebrow">Atlas do mundo vivo</p><h1 id="map-title">Mundo</h1></div>
+          <div class="map-tools" role="group" aria-label="Enquadramento do mapa">
+            <button type="button" id="zoom-out" aria-label="Diminuir mapa">−</button>
+            <button type="button" id="zoom-in" aria-label="Ampliar mapa">+</button>
+            <button type="button" id="zoom-fit">Mapa inteiro</button>
+            <button type="button" id="focus-player">Localizar eu</button>
+          </div>
+        </div>
+        <div class="map-shell">
+          <div class="map-viewport" id="map-viewport">
+            <canvas id="map-canvas" tabindex="0" role="application" aria-label="Mapa interativo. Use WASD ou setas para andar; clique no terreno para deslocar-se ou em pessoas e locais para inspecionar. Escape cancela a ordem."></canvas>
+            <div class="map-hud" aria-hidden="true">
+              <span id="map-time-state">PAUSADO</span>
+              <span id="map-coordinates">—</span><span id="population-label">—</span>
+            </div>
+          </div>
+          <div class="map-caption">
+            <div class="map-legend" aria-label="Legenda"><span class="legend-player">Você</span><span class="legend-actor">Habitante</span><span class="legend-site">Local</span><span class="legend-route">Rota</span><span class="legend-water">Água</span></div>
+            <p id="map-status" aria-live="polite">Selecione um destino.</p>
+          </div>
+        </div>
+        <div class="map-access">
+          <label for="map-target">Selecionar no mapa</label>
+          <select id="map-target"><option value="player">Meu personagem</option></select>
+          <button type="button" id="inspect-target">Inspecionar</button>
+          <button type="button" id="cancel-order" disabled>Cancelar ordem</button>
+        </div>
+      </section>
+      <aside class="context-panel" aria-label="Personagem e contexto">
+        <section class="player-panel">
+          <p class="eyebrow">Sua jornada</p>
+          <div class="player-title"><h2 id="player-name">Viajante</h2><span class="profile-badge" id="profile-label"></span></div>
+          <p id="player-stage" class="player-stage"></p><p id="player-goal" class="player-goal"></p>
+          <div class="vitals" id="vitals"></div>
+          <details class="progress-details"><summary>Detalhes da evolução</summary><dl id="player-stats" class="player-stats"></dl></details>
+          <p class="current-job" id="current-job"></p>
+          <div id="player-actions" class="player-actions"></div>
+          <details id="inventory-details" class="inventory-details">
+            <summary>Inventário</summary><ul id="inventory-list" class="inventory-list"></ul>
+          </details>
+        </section>
+        <section class="context-card" aria-labelledby="context-heading">
+          <p class="eyebrow">No mundo</p>
+          <h2 id="context-heading" tabindex="-1">Seleção atual</h2>
+          <p class="context-description" id="context-description"></p>
+          <div id="context-content" class="context-content"></div>
+          <div id="context-actions" class="context-actions"></div>
+          <p id="context-feedback" class="feedback context-feedback" role="status" aria-live="polite" hidden></p>
+          <div id="context-nearby" class="context-nearby"></div>
+        </section>
+      </aside>
+    </div>
+    <section class="sim-chronicle" aria-labelledby="chronicle-heading">
+      <div class="chronicle-header"><div><p class="eyebrow">O tempo deixa vestígios</p><h2 id="chronicle-heading">Crônica do mundo</h2></div>
+        <div class="chronicle-tools"><label for="event-filter">Mostrar</label><select id="event-filter"><option value="all">Todos</option><option value="player">Minha jornada</option><option value="selected">Seleção atual</option></select><button type="button" id="chronicle-more" hidden>Mostrar mais</button></div>
+      </div>
+      <ol id="chronicle-list" class="chronicle-list"></ol>
+    </section>
+    <p class="save-status" id="save-status">Não salvo.</p>
+  </section>
+  <input id="save-input" type="file" accept=".json,application/json" hidden>
+</main>
+<footer class="sim-footer"><span>Cultivação · Mundo vivo</span><span>Simulação local · Conteúdo original</span></footer>
+<noscript><p>Ative JavaScript para jogar.</p></noscript>
+</body>
+</html>
