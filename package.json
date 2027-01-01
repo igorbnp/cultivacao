@@ -1,14 +1,18 @@
 {
   "name": "cultivacao",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/acceptance.test.mjs tests/game.test.mjs tests/mechanics.test.mjs tests/world.test.mjs",
+    "test": "node --test tests/acceptance.test.mjs tests/game.test.mjs tests/mechanics.test.mjs tests/world.test.mjs tests/simulator-world.test.mjs tests/simulator-rules.test.mjs tests/simulator-engine.test.mjs tests/simulator-acceptance.test.mjs tests/simulator-campaigns.test.mjs",
     "serve": "python3 -m http.server 8080",
     "test:browser": "node tests/browser.mjs",
     "test:controls": "node tests/browser-controls.mjs",
-    "bench": "node tests/performance.mjs --samples=7"
+    "bench": "node tests/performance.mjs --samples=7",
+    "test:sim": "node --test tests/simulator-world.test.mjs tests/simulator-rules.test.mjs tests/simulator-engine.test.mjs tests/simulator-acceptance.test.mjs tests/simulator-campaigns.test.mjs",
+    "bench:sim": "node tests/simulator-performance.mjs",
+    "test:sim:browser": "node tests/simulator-browser.mjs",
+    "stress:sim": "node tests/simulator-world-stress.mjs"
   },
   "engines": {
     "node": ">=22"
