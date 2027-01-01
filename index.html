@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cultivação: um RPG de eras e mundos persistentes.">
+  <title>Cultivação — Crônicas da ascensão</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.mjs"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Ir para o jogo</a>
+<header class="site-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">山</span>
+    <div>
+      <p class="brand-title">Cultivação</p>
+      <p class="brand-subtitle">Crônicas da ascensão</p>
+    </div>
+  </div>
+  <div class="header-tools" id="header-tools" hidden>
+    <label class="text-scale-label">Texto
+      <select id="text-scale" aria-label="Tamanho do texto">
+        <option value="normal">Normal</option>
+        <option value="large">Maior</option>
+      </select>
+    </label>
+    <button type="button" id="export-save" class="tool-button">Exportar</button>
+    <button type="button" id="import-save" class="tool-button">Importar</button>
+    <button type="button" id="reload-save" class="tool-button" hidden>Recarregar save</button>
+    <button type="button" id="new-life" class="tool-button">Nova jornada</button>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div id="feedback-home"><div id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
+  <section id="onboarding" class="onboarding panel">
+    <div class="onboarding-art" aria-hidden="true"></div>
+    <div class="onboarding-content">
+      <p class="eyebrow">O começo de uma era</p>
+      <h1 id="onboarding-title">Até onde vai a sua busca pelo Dao?</h1>
+      <p class="intro-copy">Nasça mortal, cultive seu espírito e descubra um mundo que não espera por você. Cada decisão escreve uma página da história; eras inteiras podem passar enquanto medita.</p>
+      <form id="start-form">
+        <label for="character-name">Nome do cultivador</label>
+        <input id="character-name" name="name" type="text" placeholder="Seu nome nesta vida" maxlength="60" required autocomplete="off">
+        <div class="seed-input">
+          <label for="world-seed">Semente do mundo</label>
+          <div class="field-row">
+            <input id="world-seed" name="seed" type="number" min="0" max="4294967295" step="1" required inputmode="numeric">
+            <button type="button" id="random-seed" class="secondary-button">Sortear</button>
+          </div>
+          <p class="field-hint">A mesma semente gera o mesmo mundo; suas escolhas mudam sua história.</p>
+        </div>
+        <button type="submit" class="primary-button">Iniciar jornada</button>
+        <button type="button" id="import-from-start" class="secondary-button">Importar jornada</button>
+        <button type="button" id="continue-local" class="secondary-button" hidden>Continuar jornada salva</button>
+      </form>
+      <details class="tutorial">
+        <summary>Como jogar</summary>
+        <ol><li>Observe a vida, saúde, Qi e recursos do personagem.</li>
+          <li>Escolha entre cultivo, exploração, técnicas e gestão. O custo e as consequências aparecem nas ações.</li>
+          <li>Na ascensão, os reinos se abrem. Forme legados seculares e esteja atento a tribulações e riscos.</li>
+          <li>Leia a crônica: os anos do mundo avançam junto com você. A sua jornada fica salva neste navegador; exporte uma cópia quando quiser.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+  <section id="game-shell" hidden>
+    <header class="game-header">
+      <div><p class="eyebrow">Calendário das eras</p><h1 id="year-title" tabindex="-1">Ano 0</h1><p id="goal" class="goal"></p></div>
+      <div id="status-summary" class="status-summary"><span id="save-status" role="status"></span><span id="realm-summary"></span></div>
+    </header>
+    <nav class="section-nav" aria-label="Seções do jogo">
+      <a href="#player-panel">Cultivador</a>
+      <a href="#actions-panel">Caminho</a>
+      <a href="#world-panel">Mundo</a>
+      <a href="#chronicle-panel">Crônica</a>
+      <a href="#inventory-panel">Tesouros</a>
+      <a href="#sects-panel">Seitas</a>
+      <details class="quick-help"><summary>Ajuda</summary><p>As ações têm custos e efeitos. O tempo avança apenas quando uma ação o exige. Ações indisponíveis mostram o motivo. Use Exportar para guardar uma cópia da jornada.</p></details>
+    </nav>
+    <div class="game-grid">
+      <aside id="player-panel" class="panel player-panel" aria-labelledby="player-heading" tabindex="-1">
+        <div class="panel-title"><p class="eyebrow">Seu destino</p><h2 id="player-heading">Cultivador</h2></div>
+        <div class="portrait" aria-hidden="true"></div>
+        <div class="player-heading"><h3 id="player-name"></h3><p id="player-stage"></p></div>
+        <div id="player-meters" class="player-meters"></div>
+        <dl id="stats-primary" class="stat-grid"></dl>
+        <details class="player-details"><summary>Ficha completa</summary><dl id="stats-list" class="stat-grid"></dl></details>
+      </aside>
+      <section id="actions-panel" class="panel actions-panel" aria-labelledby="actions-heading" tabindex="-1">
+        <div class="panel-title"><p class="eyebrow">O caminho adiante</p><h2 id="actions-heading">Decisões</h2></div>
+        <div id="battle-panel" class="battle-panel" hidden>
+          <p class="eyebrow">Confronto</p><h3 id="enemy-name"></h3><p id="enemy-description"></p><div id="enemy-meter"></div>
+        </div>
+        <div id="action-list" class="action-list"></div>
+        <p id="end-message" class="end-message" hidden>A jornada desta vida terminou. A crônica permanece para ser consultada. Se não houver uma ação de sucessão, inicie uma nova jornada.</p>
+      </section>
+      <section id="world-panel" class="panel world-panel" aria-labelledby="world-heading" tabindex="-1">
+        <div class="panel-title"><p class="eyebrow">Terras e domínios</p><h2 id="world-heading">Atlas</h2></div>
+        <div class="world-illustration" aria-hidden="true"></div>
+        <div id="region-grid" class="region-groups"></div>
+        <details class="subsection"><summary>Ruínas e legados</summary><ul id="ruins-list" class="record-list"></ul></details>
+      </section>
+      <section id="chronicle-panel" class="panel chronicle-panel" aria-labelledby="chronicle-heading" tabindex="-1">
+        <div class="panel-title"><p class="eyebrow">O tempo testemunha</p><h2 id="chronicle-heading">Crônica</h2></div>
+        <details id="history-archive" class="subsection" hidden><summary>Resumo de épocas anteriores</summary><ol id="archive-list" class="chronicle-list"></ol></details>
+        <details class="subsection"><summary>Marcos da jornada</summary><ol id="milestone-list" class="chronicle-list"></ol></details>
+        <p id="chronicle-count" class="muted"></p>
+        <ol id="chronicle-list" class="chronicle-list"></ol>
+        <button id="chronicle-more" class="secondary-button" type="button" hidden>Mostrar mais acontecimentos</button>
+      </section>
+      <section id="inventory-panel" class="panel inventory-panel" aria-labelledby="inventory-heading" tabindex="-1">
+        <div class="panel-title"><p class="eyebrow">O que você carrega</p><h2 id="inventory-heading">Inventário</h2></div>
+        <ul id="inventory-list" class="record-list"></ul>
+      </section>
+      <section id="sects-panel" class="panel sects-panel" aria-labelledby="sects-heading" tabindex="-1">
+        <div class="panel-title"><p class="eyebrow">Laços e legados</p><h2 id="sects-heading">Seitas</h2></div>
+        <ul id="sects-list" class="record-list"></ul>
+      </section>
+    </div>
+  </section>
+  <input id="save-input" type="file" accept="application/json,.json" hidden>
+</main>
+<footer class="site-footer"><span>Cultivação</span><span>Simulação offline · Criação original</span></footer>
+<noscript><p>Ative JavaScript para jogar. Nenhuma conexão externa é necessária após o carregamento.</p></noscript>
+</body>
+</html>

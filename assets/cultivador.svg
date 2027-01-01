@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 176" role="img" aria-label="Silhueta de cultivador sentado em meditação junto a um pinheiro">
+<defs>
+<linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eee3c9"/><stop offset="1" stop-color="#b7b9a1"/></linearGradient>
+<pattern id="grain" width="17" height="19" patternUnits="userSpaceOnUse"><path d="M2 4l5 1m2 10 7-1" stroke="#567369" stroke-opacity=".1" fill="none" stroke-width=".6"/></pattern>
+</defs>
+<path fill="url(#wash)" d="M0 0h360v176H0z"/>
+<g fill="#9da996" opacity=".62">
+<path d="M0 107l32-21 13-27 20 24 20-12 32 36 30-21 52 42H0z"/>
+<path d="M170 125l33-29 19 8 34-46 14 12 22-24 44 51 24-5v40z"/>
+</g>
+<circle cx="182" cy="50" r="28" fill="#b47855" opacity=".75"/>
+<g stroke="#516f5e" stroke-width="1.3" opacity=".35"><path d="M11 119h98m130 13h90M11 143h90" fill="none"/></g>
+<path fill="#536b5a" d="M0 152l25-12 45 0 27-7 50 16 56-12 40 10 61-8 56 12v25H0z"/>
+<path fill="#354e3d" d="M0 161l60-4 32-8 30 10 62-11 47 7 68-8 61 11v18H0z"/>
+<g fill="#273d32" transform="translate(181 116)">
+<circle cy="-44" r="10"/>
+<path d="M-6-52q-4-9 4-11 9-2 7 9z"/>
+<path d="M-9-36q-14 9-22 28 4 7 16 9-25 5-42 19 11 8 36 3 16 7 45 0 28 5 35-4Q53 7 17 0q12-4 12-11-5-15-19-24z"/>
+<path d="M-17-24q7 15 16 17 10-2 16-16M-30 19q30 4 60 0" fill="none" stroke="#b3b59d" stroke-opacity=".6" stroke-width=".9"/>
+</g>
+<g transform="translate(16 98)"><path d="M0 65q23-36 29-86 11 13 18 33-3 26-19 53z" fill="#405748"/><path d="M34 14 4 5l16-9m22 3 40-17m-55 7q-17-11-22-23m28 8 18-12" fill="none" stroke="#405748" stroke-width="5" stroke-linecap="round"/>
+<g fill="#294739"><path d="M-7-29q21-21 43-10L25-30h35l-17 9H0zM8 1q26-23 49-12l15-8 20 11-12 7zM-10 17q27-23 45-12l15 10z"/></g>
+</g>
+<path fill="url(#grain)" d="M0 0h360v176H0z"/>
+</svg>

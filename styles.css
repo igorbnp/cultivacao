@@ -1,0 +1,404 @@
+/*
+ * Cultivação — manuscript and seal.
+ * Original, locally drawn artwork. Editorial rhythm instead of card-dashboard chrome.
+ * This is a visual proposal for the first playable slice, not final art approval.
+ */
+:root {
+  color-scheme: light;
+  --paper: #eee8d8;
+  --sheet: #fbf6e9;
+  --sheet-dark: #e7dfc9;
+  --ink: #29372d;
+  --soft-ink: #586151;
+  --jade: #284b3f;
+  --jade-light: #d9e4d8;
+  --seal: #963f33;
+  --rule: #c7bda6;
+  --gold: #a27e42;
+  --heading: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Liberation Serif", serif;
+  --body: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  --text-size: 1rem;
+  font-size: 100%;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+body {
+  margin: 0;
+  min-width: 0;
+  font: 400 var(--text-size)/1.55 var(--body);
+  color: var(--ink);
+  background: var(--paper);
+  background-image: radial-gradient(ellipse at top,#f4efde 0,transparent 80%);
+  background-repeat: no-repeat;
+}
+body[data-text-scale="large"], html[data-text-scale="large"], body.large-text, html.large-text { --text-size: 1.14rem; }
+::selection { background: #cfdfc7; color: #132c22; }
+button, input, select { font: inherit; }
+button, select, summary, input { border-radius: 2px; }
+button, summary { cursor: pointer; }
+button, input, select { min-height: 44px; }
+button:disabled { cursor: not-allowed; }
+button, a, summary, input, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #a04f2e;
+  outline-offset: 3px;
+}
+a { color: inherit; }
+p { margin: 0; }
+h1, h2, h3 { font-family: var(--heading); font-weight: 600; line-height: 1.12; margin: 0; overflow-wrap: anywhere; }
+li, dd, p, button { overflow-wrap: anywhere; }
+ul, ol { padding-inline-start: 1.35em; }
+.skip-link {
+  position: fixed; top: 10px; left: 10px; z-index: 100; padding: 12px 18px;
+  transform: translateY(-150%); background: var(--sheet); color: var(--ink); border: 2px solid var(--jade);
+}
+.skip-link:focus { transform: none; }
+.site-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  min-height: 84px; padding: 17px max(24px,calc((100vw - 1440px)/2 + 32px));
+  color: #f8f2df; background: #253e32;
+  border-bottom: 4px solid #a68f65;
+}
+.brand { display: flex; gap: 12px; align-items: center; flex: 0 0 auto; }
+.brand-mark {
+  font-family: "Noto Serif CJK SC", "Noto Sans CJK SC", Georgia, serif; font-weight: 700;
+  font-size: 1.55rem; line-height: 1; padding: 8px;
+  width: 44px; height: 44px;
+  display: grid; place-items: center; color: #fff3dc; background: #9c4c3a;
+  border: 1px solid #d59d78; box-shadow: inset 0 0 0 2px #9c4c3a,inset 0 0 0 3px #d59d78;
+}
+.brand-title { font-family: var(--heading); font-size: 1.76rem; line-height: 1; letter-spacing: -.025em; }
+.brand-subtitle { margin-top: 4px; font-size: .74rem; letter-spacing: .11em; color: #d6ddcd; }
+.header-tools { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
+.text-scale-label { display: flex; gap: 7px; align-items: center; font-size: .8em; color: #dbe0d4; }
+.header-tools select, .tool-button {
+  color: #f8f1dc; background: transparent; border: 1px solid #8d9b83; font-size: .8em; padding: 9px 12px;
+}
+.header-tools select { color: var(--ink); background: var(--sheet); padding-inline: 8px; }
+.tool-button:hover { background: #405e4d; }
+#main { max-width: 1440px; margin: 0 auto; padding: 28px 32px 42px; min-width: 0; }
+.panel { min-inline-size: 0; background: var(--sheet); border: 1px solid var(--rule); position: relative; }
+.panel-title { padding-bottom: 16px; margin-bottom: 19px; border-bottom: 1px solid var(--rule); position: relative; }
+.panel-title::after {
+  position: absolute; bottom: -1px; left: 0; content: ""; width: 34px; border-bottom: 2px solid var(--seal);
+}
+.panel-title h2 { font-size: clamp(1.5rem,2.2vw,1.8rem); letter-spacing: -.012em; }
+.eyebrow { font-size: .69em; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; color: var(--seal); margin-bottom: 6px; }
+.intro-copy, .goal { color: var(--soft-ink); }
+.onboarding {
+  max-width: 1160px; margin: 12px auto 20px;
+  display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr);
+  min-height: 620px; box-shadow: 0 8px 30px #483b1f0b;
+  border-top: 3px solid var(--jade);
+}
+.onboarding-art {
+  background: #d8d3be url("./assets/montanhas.svg") 38% center / cover no-repeat;
+  min-width: 0; min-height: 450px; border-right: 1px solid var(--rule); position: relative;
+}
+.onboarding-art::after {
+  content: "山川 · 風月";
+  display: block; color: #415c4d; background: #f2e9d3e8; position: absolute;
+  top: 22px; right: 22px; writing-mode: vertical-rl; padding: 14px 7px; letter-spacing: .2em;
+  font: 500 1.2rem/1.25 "Noto Serif CJK SC", "Noto Sans CJK SC", var(--heading);
+  border: 1px solid #8f9882;
+}
+.onboarding-content { padding: clamp(24px,4.3vw,70px); align-self: center; }
+.onboarding h1 { font-size: clamp(2.45rem,4.25vw,4.1rem); line-height: 1.04; letter-spacing: -.038em; margin: 7px 0 18px; }
+.intro-copy { max-width: 48ch; line-height: 1.6; }
+#start-form { display: grid; gap: 7px; margin-top: 29px; }
+#start-form label { font-size: .83em; font-weight: 650; }
+#start-form input { display: block; width: 100%; color: var(--ink); background: #fffaf0; border: 1px solid #948b75; padding: 10px 12px; min-width: 0; }
+.seed-input { margin: 8px 0 9px; }
+.seed-input > label { display: block; margin-bottom: 6px; }
+.field-row { display: flex; gap: 6px; min-width: 0; }
+.field-row input { flex: 1 1 auto; min-width: 0; }
+.field-row button { flex: 0 0 auto; }
+.field-hint { margin-top: 8px; color: var(--soft-ink); font-size: .76em; }
+.primary-button, .secondary-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--jade); background: var(--jade); color: #fff8e7; padding: 10px 18px; font-weight: 650;
+  font-size: .86em; min-width: 0; white-space: normal; text-align: center; transition: background .12s ease-out, border-color .12s ease-out;
+}
+.primary-button:hover { background: #3c6954; border-color: #3c6954; }
+.secondary-button { color: var(--jade); border-color: #9f9b82; background: transparent; }
+.secondary-button:hover { background: #e8e4d2; border-color: var(--jade); }
+.primary-button:disabled, .secondary-button:disabled { color: #6b7261; background: #dedbca; border-color: var(--rule); }
+.tutorial { margin-top: 20px; border-block: 1px solid var(--rule); }
+.tutorial summary { font-weight: 650; padding: 12px 0; min-height: 44px; color: var(--jade); }
+.tutorial ol { font-size: .88em; padding-left: 1.45rem; color: var(--soft-ink); margin-top: 0; }
+.tutorial li + li { margin-top: .6em; }
+.feedback {
+  position: static; padding: 13px 18px; margin-bottom: 16px;
+  border: 1px solid #9eb59f; border-left: 4px solid var(--jade);
+  background: #edf0df; color: #263e2d;
+  font-size: .9em; font-weight: 600;
+}
+.feedback.error, .feedback[data-kind="error"], .feedback[data-type="error"] { background: #f3e3da; color: #782f28; border-color: #c89a85; border-left-color: var(--seal); }
+.game-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding: 0 0 16px; }
+.game-header h1 { font-size: clamp(2rem,4.1vw,3rem); letter-spacing: -.024em; }
+.game-header .goal { font-size: .86em; max-width: 90ch; margin-top: 6px; }
+.status-summary { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-items: center; }
+.status-summary > span:not(:empty) { font-size: .76em; font-weight: 650; border: 1px solid #b5b59e; padding: 6px 9px; color: var(--jade); background: #e8e9d9; }
+.section-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border-block: 1px solid var(--rule); margin-bottom: 20px; min-height: 48px; }
+.section-nav > a { display: inline-flex; align-items: center; min-height: 44px; font-size: .82em; color: #334c3a; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.section-nav > a:hover { color: var(--seal); }
+.quick-help { margin-left: auto; position: relative; color: var(--soft-ink); font-size: .8em; }
+.quick-help summary { min-height: 44px; padding: 12px 4px; color: var(--jade); font-weight: 650; }
+.quick-help p { position: absolute; width: min(330px,78vw); right: 0; top: 100%; background: var(--sheet); border: 1px solid #a69c84; z-index: 10; padding: 18px; box-shadow: 0 8px 25px #513b201f; }
+.game-grid {
+  display: grid; grid-template-columns: minmax(225px, .8fr) minmax(0,1.72fr) minmax(245px,.94fr);
+  grid-template-areas: "player actions world" "inventory actions sects" "chronicle chronicle chronicle";
+  gap: 18px; align-items: start; grid-auto-rows: min-content;
+}
+.game-grid > .panel { padding: 20px; border-top: 2px solid #8c9a7c; }
+.player-panel { grid-area: player; }
+.actions-panel { grid-area: actions; }
+.world-panel { grid-area: world; }
+.chronicle-panel { grid-area: chronicle; }
+.inventory-panel { grid-area: inventory; }
+.sects-panel { grid-area: sects; }
+.portrait { aspect-ratio: 2.04; background: #e5dcc3 url("./assets/cultivador.svg") center center / cover no-repeat; border: 1px solid #a9a68a; }
+.player-heading { margin-top: 17px; }
+.player-heading h3 { color: var(--jade); font-size: 1.6rem; }
+.player-heading p { color: var(--soft-ink); font-size: .84em; margin-top: 4px; }
+.player-meters { margin-block: 18px; display: grid; gap: 12px; }
+.meter {
+  display: grid; min-width: 0; grid-template-columns: minmax(0,1fr) auto; gap: 5px 8px;
+  align-items: center; font-size: .76em;
+}
+.meter label { display: contents; }
+.meter span:first-child { color: var(--soft-ink); font-weight: 600; grid-column: 1; grid-row: 1; }
+.meter-value { font-variant-numeric: tabular-nums; grid-column: 2; grid-row: 1; color: var(--ink); font-weight: 600; text-align: right; }
+.meter progress { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 8px; appearance: none; border: none; background: #e2ddc9; border-radius: 0; overflow: hidden; }
+.meter progress::-webkit-progress-bar { background: #e2ddc9; }
+.meter progress::-webkit-progress-value { background: #476f52; }
+.meter progress::-moz-progress-bar { background: #476f52; }
+.meter:has(progress[aria-label*="Saúde"]) progress::-webkit-progress-value,
+.battle-panel progress::-webkit-progress-value { background: #a7513f; }
+.meter:has(progress[aria-label*="Saúde"]) progress::-moz-progress-bar,
+.battle-panel progress::-moz-progress-bar { background: #a7513f; }
+.stat-grid { margin: 0; }
+.stat-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 9px; padding: 8px 0; border-bottom: 1px solid #ded7c2; line-height: 1.4; font-size: .8em; }
+.stat-row:last-child { border-bottom: none; }
+.stat-row dt { color: var(--soft-ink); }
+.stat-row dd { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; margin: 0; }
+.action-group + .action-group { margin-top: 25px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.action-group h3 { color: var(--jade); font-size: 1.26rem; margin-bottom: 11px; }
+.action-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.action-card {
+  width: 100%; min-height: 68px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; padding: 11px 12px; border: 1px solid #a7ad94; border-left: 3px solid #778b6e;
+  background: #f9f7ec; color: var(--ink); transition: background .12s ease-out, border-color .12s ease-out;
+}
+.action-card:not(:disabled):hover { background: #e2e9d8; border-color: #547759; border-left-color: var(--jade); }
+.action-card:not(:disabled):active { background: #d2dfc8; }
+.action-label { color: var(--jade); font-weight: 670; font-size: .87em; line-height: 1.3; }
+.action-description { color: var(--soft-ink); font-size: .76em; line-height: 1.45; }
+.action-reason { color: #7d492e; font-size: .72em; font-weight: 550; }
+.action-card:disabled { background: #eeeadd; border: 1px dashed #c4bfaa; border-left: 2px solid #b8b6a0; }
+.action-card:disabled .action-label { color: #626b57; }
+.battle-panel { padding: 17px 18px; margin-bottom: 20px; border: 1px solid #caa790; border-left: 3px solid var(--seal); background: #f3e4d7; }
+.battle-panel h3 { color: #793e2f; font-size: 1.55rem; margin-bottom: 7px; }
+.battle-panel p:not(.eyebrow) { font-size: .84em; color: #654f40; margin-bottom: 12px; }
+.end-message { padding: 14px; border: 1px solid #b98e7c; color: var(--seal); font-size: .85em; margin-top: 14px; background: #f2e7da; }
+.world-illustration { aspect-ratio: 2.1; background: #e5dcc3 url("./assets/montanhas.svg") center 56% / cover no-repeat; border: 1px solid #b9b69b; margin-bottom: 14px; }
+.region-grid { display: grid; gap: 5px; }
+.region-card { padding: 11px 10px; border-bottom: 1px solid #d6d3bd; background: transparent; min-width: 0; }
+.region-card:last-child { border-bottom: 0; }
+.region-card.current { background: #e2e9d8; border: 1px solid #9eae96; border-left: 3px solid var(--jade); }
+.region-card.unvisited { color: #64705d; }
+.region-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 7px; }
+.region-header h3 { font-size: 1.04rem; color: var(--jade); }
+.region-badge { color: #5e6654; font-size: .67em; font-weight: 650; border: 1px solid #b6bca3; padding: 1px 5px; }
+.region-card.current .region-badge { color: var(--jade); border-color: #7d997e; }
+.region-card p { font-size: .76em; line-height: 1.45; color: var(--soft-ink); margin-top: 6px; }
+.chronicle-list, .record-list { list-style: none; padding: 0; margin: 0; }
+.muted { font-size: .8em; color: var(--soft-ink); margin-bottom: 10px; }
+.chronicle-list { border-top: 1px solid var(--rule); }
+.chronicle-item { display: grid; grid-template-columns: minmax(94px,10%) minmax(0,1fr); gap: 14px; padding: 11px 2px; border-bottom: 1px solid #d8d1bb; }
+.chronicle-item time { font-family: var(--heading); color: var(--seal); font-size: .99em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.chronicle-body { font-size: .88em; min-width: 0; color: var(--ink); }
+.chronicle-body p { margin: 0; }
+.chronicle-item[data-kind="combat"], .chronicle-item[data-kind="battle"] { background: #f3ebdb; }
+#chronicle-more { margin-top: 15px; }
+.record-row { padding: 10px 0; border-bottom: 1px solid #d8d1bb; }
+.record-row:first-child { padding-top: 0; }
+.record-row:last-child { border-bottom: 0; }
+.record-header { display: flex; align-items: baseline; justify-content: space-between; gap: 5px 10px; flex-wrap: wrap; }
+.record-header strong { font-family: var(--heading); font-weight: 650; font-size: 1.06rem; color: var(--jade); }
+.record-header span { font-size: .76em; font-weight: 650; color: var(--soft-ink); font-variant-numeric: tabular-nums; }
+.record-row p { color: var(--soft-ink); font-size: .78em; line-height: 1.45; margin-top: 3px; }
+.site-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; padding: 18px max(24px,calc((100vw - 1440px)/2 + 32px)); border-top: 1px solid var(--rule); color: var(--soft-ink); font-size: .75em; }
+#main:focus { outline: none; }
+@media (max-width: 1170px) {
+  .game-grid { grid-template-columns: minmax(225px,.78fr) minmax(0,1.68fr); grid-template-areas: "player actions" "inventory actions" "world sects" "chronicle chronicle"; }
+  .game-grid > .panel { padding: 18px; }
+  .onboarding-art { min-height: 440px; }
+}
+@media (max-width: 820px) {
+  .site-header { align-items: flex-start; flex-wrap: wrap; padding: 16px 20px; gap: 14px; }
+  .header-tools { justify-content: flex-start; flex: 1 1 100%; }
+  #main { padding: 22px 20px 30px; }
+  .game-grid { gap: 12px; grid-template-columns: minmax(190px,.68fr) minmax(0,1.52fr); }
+  .game-grid > .panel { padding: 16px; }
+  .onboarding-content { padding: 28px; }
+  .onboarding h1 { font-size: clamp(2.2rem,4vw,3.1rem); }
+  .section-nav { gap: 0 16px; margin-bottom: 15px; }
+  .game-header { align-items: flex-start; }
+  .status-summary { max-width: 45%; }
+  .action-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 620px) {
+  .site-header { padding: 13px 16px; }
+  .brand-title { font-size: 1.55rem; }
+  .brand-subtitle { font-size: .65rem; }
+  .header-tools { gap: 6px; }
+  .tool-button, .header-tools select { padding: 8px 10px; font-size: .76em; }
+  #main { padding: 18px 12px 30px; }
+  .onboarding { grid-template-columns: minmax(0,1fr); margin: 0 auto; min-height: auto; }
+  .onboarding-art { min-height: 0; aspect-ratio: 2.3; border-right: 0; border-bottom: 1px solid var(--rule); background-position: 48% center; }
+  .onboarding-art::after { top: 12px; right: 12px; font-size: .9rem; padding: 8px 5px; }
+  .onboarding-content { padding: 22px 19px 28px; }
+  .onboarding h1 { font-size: clamp(2.15rem,9vw,3rem); margin: 8px 0 13px; }
+  .intro-copy { font-size: .92em; }
+  #start-form { margin-top: 22px; }
+  .game-header { display: block; }
+  .status-summary { max-width: none; justify-content: flex-start; margin-top: 12px; }
+  .section-nav { column-gap: 16px; margin-bottom: 12px; }
+  .quick-help { margin-left: 0; position: static; }
+  .quick-help p { position: static; width: 100%; box-shadow: none; margin-bottom: 10px; }
+  .game-grid { display: grid; grid-template-columns: minmax(0,1fr); grid-template-areas: "player" "actions" "world" "chronicle" "inventory" "sects"; }
+  .game-grid > .panel { padding: 16px; }
+  .player-panel .portrait { max-height: 150px; }
+  .player-heading h3 { font-size: 1.45rem; }
+  .player-meters { gap: 8px; margin-block: 12px; }
+  .stat-row { padding: 7px 0; }
+  .action-grid { grid-template-columns: minmax(0,1fr); }
+  .action-card { padding: 12px; min-height: 59px; }
+  .action-group + .action-group { margin-top: 20px; padding-top: 14px; }
+  .world-illustration { max-height: 160px; }
+  .chronicle-item { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .chronicle-item time { font-size: .88em; }
+  .feedback { padding: 10px 13px; }
+  .site-footer { padding-inline: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+}
+
+/* Adapter for the live semantic DOM; labels precede the native progress meter. */
+.meter { display: block; }
+.meter-label { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.meter progress { display: block; margin-top: 5px; }
+.meter:has(progress[aria-labelledby="meter-sade"]) progress::-webkit-progress-value { background: #a7513f; }
+.meter:has(progress[aria-labelledby="meter-sade"]) progress::-moz-progress-bar { background: #a7513f; }
+.feedback-error, .save-warning { color: #782f28 !important; border-color: #c89a85 !important; background: #f3e3da !important; }
+.feedback-error { border-left-color: var(--seal) !important; }
+.region-state { font-size: .69em !important; font-weight: 650; color: var(--jade) !important; }
+.chronicle-kind { text-transform: uppercase; letter-spacing: .06em; color: var(--soft-ink); font-size: .73em; font-weight: 650; margin-bottom: 3px; display: block; }
+
+/* Keep the vertical engraving intact on the book's facing page. */
+.onboarding-art { background-image: url("./assets/ascensao.svg"); background-position: center center; }
+.game-grid { grid-template-rows: auto auto auto; }
+@media(max-width:620px) {
+  .onboarding-art { background-image: url("./assets/montanhas.svg"); background-position: 48% center; }
+  .player-panel .portrait { float: left; width: 108px; height: 88px; aspect-ratio: auto; margin: 0 12px 10px 0; }
+  .player-heading { min-height: 88px; display: flex; flex-direction: column; justify-content: center; margin-top: 0; }
+  .player-meters { clear: both; margin-block: 10px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 10px; }
+  .stat-row { display: block; }
+  .stat-row dd { text-align: left; margin-top: 2px; }
+}
+
+/* Fold secondary systems into readable chapter headings, not endless button walls. */
+.player-details {
+  border-top: 1px solid var(--rule);
+  margin-top: 10px;
+}
+.player-details summary,
+.secondary-group summary,
+.region-group summary {
+  padding: 10px 0;
+  min-height: 44px;
+  font-family: var(--heading);
+  font-weight: 650;
+  color: var(--jade);
+}
+.player-details summary { font-size: 1.02rem; }
+.secondary-group + .secondary-group { margin-top: 0; padding-top: 0; border-top: 1px solid var(--rule); }
+.secondary-group summary, .region-group summary {
+  font-size: 1.14rem; list-style: none; display: flex; align-items: center; gap: 9px;
+}
+.secondary-group summary::before, .region-group summary::before {
+  content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg);
+}
+.secondary-group[open] summary::before, .region-group[open] summary::before { transform: rotate(45deg); }
+.secondary-group summary::-webkit-details-marker, .region-group summary::-webkit-details-marker { display:none; }
+.secondary-group summary:hover, .region-group summary:hover, .player-details summary:hover { color: var(--seal); }
+.secondary-group[open] .action-grid { padding: 5px 0 14px; }
+.group-name { flex: 1; min-width: 0; }
+.group-count { font: 600 .69rem/1.2 var(--body); color: var(--soft-ink); border: 1px solid #b6bca3; padding: 3px 5px; flex: 0 0 auto; }
+
+.region-group + .region-group { border-top: 1px solid var(--rule); }
+.region-group summary { font-size: 1.13rem; }
+.region-group[open] { padding-bottom: 10px; }
+.region-number {
+  display: inline-grid; place-items: center;
+  width: 21px; height: 21px; flex: 0 0 21px; margin-inline-end: 6px; vertical-align: baseline;
+  border: 1px solid #899885; color: var(--jade);
+  font: 650 .7rem/1 var(--body);
+}
+.realm-map {
+  width: 100%; height: auto; display: block; aspect-ratio: 1.2;
+  margin: 0 auto 10px; background: #e6e4d4;
+  border: 1px solid #b7bca1; color: var(--jade);
+  background-image: repeating-radial-gradient(ellipse at 80% 18%,#a7b79b33 0 1px,transparent 1px 12px);
+}
+.realm-map .map-link { stroke: #748d73; stroke-width: .7px; stroke-dasharray: 1.8 1.2; }
+.realm-map .map-node circle { fill: #fdf8e9; stroke: #6f8c70; stroke-width: .65px; }
+.realm-map .map-node text { fill: #253e32; font-size: 4px; font-weight: 700; font-family: var(--body); text-anchor: middle; }
+.realm-map .map-node.visited circle { fill: #b9cdb0; }
+.realm-map .map-node.current circle { fill: var(--seal); stroke: #742619; stroke-width: 1px; }
+.realm-map .map-node.current text { fill: #fff7e2; }
+.realm-map .map-node.locked circle { fill: #ddd8c3; stroke: #9b9e8c; stroke-dasharray: 1px .4px; }
+.realm-map .map-node.locked text { fill: #515845; }
+
+@media (max-width: 620px) {
+  .player-panel .panel-title { margin-bottom: 11px; padding-bottom: 12px; }
+  .player-panel .portrait { width: 88px; height: 67px; }
+  .player-heading { min-height: 67px; }
+  .player-meters { gap: 7px; margin-block: 9px; }
+  .stat-row { padding: 5px 0; }
+  .stat-row dt { font-size: .92em; }
+  .player-details { margin-top: 8px; }
+  .player-details summary { padding: 10px 0; }
+  .game-header { padding-bottom: 10px; }
+  .section-nav { margin-bottom: 10px; }
+  .status-summary > span:not(:empty) { font-size: .72em; padding: 4px 7px; }
+  .header-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .header-tools > * { width: 100%; min-width: 0; }
+  .text-scale-label select { flex: 1; }
+}
+
+/* Action feedback is inserted by the UI beside its command, never overlaying content. */
+.feedback.action-feedback { grid-column: 1 / -1; margin: 2px 0 6px; padding: 10px 12px; font-size: .82em; }
+
+/* Expandable archival records retain their own clear, accessible targets. */
+.subsection { border-top: 1px solid var(--rule); margin-top: 10px; }
+.subsection > summary { display: list-item; min-height: 44px; color: var(--jade); padding: 10px 0; font-weight: 650; font-size: .84em; }
+.subsection > summary:hover { color: var(--seal); }
+.subsection .record-list > li:not(.record-row) { padding: 7px 0; border-bottom: 1px solid #ded7c2; font-size: .78em; line-height: 1.5; }
+.subsection[open] { margin-bottom: 10px; }
+
+/* Tablet: the atlas is a facing-page spread, not a narrow sidebar. */
+@media (min-width: 621px) and (max-width: 1170px) {
+  .game-grid {
+    grid-template-areas: "player actions" "inventory actions" "world world" "sects sects" "chronicle chronicle";
+  }
+  .world-illustration { aspect-ratio: 4.75; }
+  .region-group[open] > .realm-map { float: left; width: 42%; margin: 0 16px 12px 0; }
+  .region-group[open] > .region-grid { overflow: hidden; }
+  .region-group[open] { display: flow-root; }
+}
