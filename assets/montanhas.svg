@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-label="Montanhas, rio sinuoso e pavilhão entre nuvens, uma gravura original">
+  <defs>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#efe5cf"/><stop offset=".65" stop-color="#f5eddc"/><stop offset="1" stop-color="#d7c9a9"/>
+    </linearGradient>
+    <linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#304e47"/><stop offset=".7" stop-color="#758379"/><stop offset="1" stop-color="#b1b29c"/></linearGradient>
+    <pattern id="fiber" width="61" height="49" patternUnits="userSpaceOnUse">
+      <path d="M2 5l9 1M40 8l12-1M20 24l13 1M46 38l8 2M4 43l6-1" stroke="#615f4e" stroke-opacity=".075" fill="none" stroke-width=".8"/>
+    </pattern>
+    <pattern id="hatch" width="15" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <path d="M0 3h15M4 8h4m-4 5h7m-8 4h3" stroke="#1f3933" stroke-width=".6" opacity=".42"/>
+    </pattern>
+  </defs>
+  <path fill="url(#mist)" d="M0 0h1200v430H0z"/>
+  <circle cx="927" cy="103" r="44" fill="#af7055" opacity=".74"/>
+  <!-- Deliberately asymmetrical distant peaks, softened by the river's mist. -->
+  <g fill="#83988c" opacity=".42">
+    <path d="M0 185l42-28 23 6 31-53 22 13 37-50 58 82 34-40 27 51 26-13 36 25 33 36 53-47 41 51 37-17 62 36H0z"/>
+    <path d="M504 242l36-41 28 14 39-68 28-20 36 50 27-11 34 54 62-58 26 21 36-58 25 26 26-31 44 54 22-17 39 60 28-20 40 36 33-9 37 27 42-15 36 17z"/>
+    <path d="M774 216l42-60 24-7 29-50 39 59 18-8 35 53 35-24 26 19 43-63 24 34 18-21 33 40 16 10 44 16v53z" opacity=".6"/>
+  </g>
+  <g fill="#758479" opacity=".20"><ellipse cx="594" cy="257" rx="559" ry="43"/><path d="M80 271q210-25 365-6t391 4 340 8l-12 19H0z"/></g>
+  <!-- Towering rock: dark silhouettes and layers of cut-paper texture. -->
+  <path fill="url(#mountain)" d="M0 413V219l42-28 37-62 35 10 26-63 29-34 17 42 31-5 23 108 32 31 21-7 52 45 30 7 43 57 63 27 48 57z"/>
+  <path fill="url(#hatch)" d="M0 413V219l42-28 37-62 35 10 26-63 29-34 17 42 31-5 23 108 32 31 21-7 52 45 30 7 43 57 63 27 48 57z" opacity=".65"/>
+  <g stroke="#e8e0ca" stroke-width="1.4" fill="none" opacity=".59" stroke-linecap="round">
+    <path d="M169 45q-27 66-38 99l9 42-28 30-23 64-46 34M181 88l-3 49 26 43-6 31 36 64 40 22M99 145l-15 68-31 39m9-26-23 52-35 20m194-126 18-7 18 45m34 26 12 43 27 24m29-19 18 50 51 28"/>
+    <path d="M147 103l-16 55m61 40 33 59m-99-35-26 75m-36-29-31 42m90-21-12 36m151-25 47 36m-146-9 51 16"/>
+  </g>
+  <path d="M1200 185l-44-28-37 36-25-15-40 68-41 2-45 49-70 5-47 31-78 0-38 35-49 5-58 47h683z" fill="#657970"/>
+  <path d="M1200 185l-44-28-37 36-25-15-40 68-41 2-45 49-70 5-47 31-78 0-38 35-49 5-58 47h683z" fill="url(#hatch)" opacity=".65"/>
+  <path d="M1200 250l-22-8-30 25-36 5-44 47-30 14-18 36-52 44h232z" fill="#374f45"/>
+  <path d="M1156 157l-9 62-38 45-11 31-59 36-28 4m-10-76-36 41-42 5-27 22-63 13m280-63 34-8 13-43m-139 77 21-19-6-19" stroke="#d4d5bd" fill="none" stroke-width="1.7" opacity=".55"/>
+  <!-- Meanders interrupt the mountain masses, giving the landscape depth. -->
+  <path d="M542 273q59 4 98 15t31 37q-18 24-135 35t-103 37q4 15 99 33H295q-20-27 45-46t189-43q54-12 36-25t-23-43z" fill="#f8f0db" opacity=".9"/>
+  <g stroke="#928a70" fill="none" opacity=".43" stroke-width="1.25">
+    <path d="M567 321q-26 6-51 9m29 48q-80 3-101 12m92 4q-63 10-52 20m113-118 31 5m15 32-50 8"/>
+  </g>
+  <!-- A small roofed pavilion, the human scale in the vast landscape. -->
+  <g transform="translate(312 268)" fill="#263f35" stroke="#263f35" stroke-linecap="round">
+    <path d="M-41 43q12-8 18-18L0 5l23 20q7 10 18 18l-14-1-27-6-27 6z"/>
+    <path d="M0 5v-11M-31 45v29m14-31v26m34-26v26m14-25v30" stroke-width="3" fill="none"/>
+    <path d="M-42 76h84m-32-2V52H-9v22M-45 80h91" stroke-width="3" fill="none"/>
+    <path d="M-36 85h75" stroke="#ac7959" stroke-width="2"/>
+  </g>
+  <!-- Brush-stroke trees and foreground rocks. -->
+  <g stroke="#283d33" fill="none" stroke-width="2.5" stroke-linecap="round">
+    <path d="M23 366q10-31 8-65m0 31-19-14m19 2 15-19M46 376q11-18 9-58m0 25 21-13M252 355l4-66m-2 25-18-11m20 2 15-20M286 362l4-43m-3 12-12-12m15-1 14-11M1133 382q-5-47 2-77m-1 25 32-19m-32 18-22-9"/>
+  </g>
+  <g fill="#2c4437">
+    <path d="M8 317l23-35 25 35H8zM0 333l31-34 39 33zM34 340l21-35 25 34zM238 302l18-33 26 33zM228 318l28-33 37 33zM273 331l17-28 23 29zM1104 323l31-35 37 38zM1093 339l42-35 46 36z"/>
+  </g>
+  <path d="M0 404l39-20 43 5 37-14 31 22 41-18 52 18 72 4 31 29H0z" fill="#243e35"/>
+  <path d="M1200 391l-57-4-26 14-56 1-25 12-60 16h224z" fill="#273e35"/>
+  <!-- Fine circling birds (three short brush marks). -->
+  <g fill="none" stroke="#44534a" stroke-width="2" stroke-linecap="round">
+    <path d="M712 98q8-7 15 0 8-7 14-1m24 17q6-5 12 0 6-6 12-2m21-32q5-4 10 1 6-6 12-4"/>
+  </g>
+  <path fill="url(#fiber)" d="M0 0h1200v430H0z"/>
+</svg>
