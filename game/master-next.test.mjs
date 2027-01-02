@@ -142,7 +142,8 @@ test('strategic rival rebuilds advisory state only from canonical q history on e
    assert.equal(a,'q');assert.deepEqual(o,{limit:512});
    return {actor:'q',revision:q.revision,day:q.day,decisions:[{requestId:'canonical'}],outcomes:[]};
  },submit:(a,x,rev,id)=>{if(a==='p')p.pending={dueDay:p.day+1,requestId:id};else p.pending=null;return {ok:true,receipt:{actor:a,revision:rev+1,day:p.day,queued:{kind:x.kind}}}}};
- const rival={reconstruct:(v,h)=>{calls++;assert.equal(v.world.actor.id,'q');assert.equal(h.actor,'q');return {from:h.decisions[0].requestId}},choose:async(v,{memory,preview})=>{
+ const rival={reconstruct:(v,h)=>{calls++;assert.equal(v.world.actor.id,'q');assert.equal(h.actor,'q');return {from:h.decisions[0].requestId}},choose:async(v,opts)=>{
+   assert.deepEqual(Object.keys(opts).sort(),['memory','preview']);const {memory,preview}=opts;
    assert.deepEqual(memory,{from:'canonical'});await preview({kind:'rest',days:4});return {status:'action',action:{kind:'rest',days:4}};
  }};
  const s=new Session(store,{rival,rivalMemory:{wrong:'stale'}});await s.propose('Descansar por um dia');const r=await s.confirm('SIM');assert.equal(calls,1);assert.doesNotMatch(JSON.stringify(r),/canonical|PRIVATE/);
@@ -243,4 +244,12 @@ test('initial confirmation and auxiliary planning are pinned to the exact own pe
   const s=new Session(store,{rival,idFactory:()=> 'original'});await s.propose('Descansar por um dia');
   const r=await s.confirm('SIM');assert.equal(r.status,'salvo');assert.equal(qCalls,0);assert.match(r.stopped,/compromisso autorizado mudou/);
  }
+});
+
+test('opt-in own-history planner receives a detached canonical q projection, legacy adapter unchanged',async()=>{
+ const p=clone(base),q=clone(base);q.world.actor.id='q';let decisionHistory=null;
+ const own={actor:'q',revision:q.revision,day:q.day,decisions:[{requestId:'own-only'}],outcomes:[]};
+ const store={view:a=>clone(a==='p'?p:q),preview:()=>({ok:true,duration:1}),actorHistory:(a)=>{assert.equal(a,'q');return own;},submit:(a,x,rev,id)=>{if(a==='p')p.pending={dueDay:p.day+1,requestId:id};else p.pending=null;return {ok:true,receipt:{actor:a,revision:rev+1,day:p.day,queued:{kind:x.kind}}}}};
+ const rival={usesOwnHistory:true,reconstruct:(v,h)=>{h.decisions[0].requestId='advisory mutation';return {};},choose:async(v,{history,preview})=>{assert.equal(v.world.actor.id,'q');decisionHistory=history;assert.equal(history.decisions[0].requestId,'own-only');history.decisions[0].requestId='local mutation';await preview({kind:'rest',days:1});return {status:'action',action:{kind:'rest',days:1}};}};
+ const session=new Session(store,{rival});await session.propose('Descansar por um dia');const r=await session.confirm('SIM');assert.ok(decisionHistory);assert.equal(own.decisions[0].requestId,'own-only');assert.doesNotMatch(JSON.stringify(r),/own-only|local mutation/);
 });

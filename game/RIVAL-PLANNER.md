@@ -219,3 +219,25 @@ rodada seguinte sem novo dano. Os testes permanentes também verificam a
 recusa de uma oferta sem evidência, bloqueio sem autorização explícita,
 projeções sintéticas de relações/pactos/restrições e prévia recusada/obsoleta.
 Isso não é prova de vitória, morte, hostilidade inevitável ou campanha longa.
+
+### Jornada de credencial de origem
+
+Um dirigente forte que levantou pessoalmente um portal qualificado, atualmente
+observado e desperto pode procurar a própria autoridade competente quando ela
+não está na fronteira. O planejador consulta apenas o levantamento registrado,
+o histórico canônico do próprio ator e as estradas locais visíveis. A lista de
+pavilhões conhecidos orienta visitas, não fornece um mapa de ligações ou sede
+secreta. A prévia do motor continua necessária em cada deslocamento e pedido.
+Após uma assinatura independente, o retorno é físico; credencial não abre
+portal, não garante entrada estrangeira e não permite viagem sem a janela e
+as provisões conservadoras de ida e eventual volta. Uma expedição institucional
+própria já financiada e ainda em prazo conserva seu destino e limite temporal;
+a política não compra provisões para desvio nem retira a liberdade do jogador.
+Deveres urgentes, exames,
+delegação, saúde e dependentes continuam limitando a decisão. Uma tentativa
+rejeitada não produz atalho, assentimento ou avanço de tempo.
+
+A prova focal inclui controles contra histórico alheio ou obsoleto, ausência
+de despertar, dependentes e estrada recusada. A reprodução longa sintética
+com 128 membros nomeados por clã é `npm run bench:rpg:origin-credential`;
+não é prova de campanha integral ou de toda topologia possível.
