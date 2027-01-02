@@ -1,3 +1,4 @@
+import {cloneTransactionBody,sealImportedNPCTasks,exactSnapshotHash,canonicalJSONEquals} from './integral-snapshot-memory.mjs';
 import {geoPactBlocksRivalry} from './integral-geopolitical-audience.mjs';
 import {GEO_KINDS,validGeoAction,initGeopolitics,geopoliticsEnabled,GEOPOLITICS_DESCRIPTOR,prepareGeo,completeGeo,beginGeoCrossing,recordRivalryConsequences,tickGeopolitics,geoDecisionPeople,projectGeopolitics,knownGeoIncident,validateGeopolitics,validateGeopoliticsJournal,validateGeoReportSnapshot} from './integral-geopolitics.mjs';
 import {GEO_REPORT_KINDS,validGeoReportAction,prepareGeoReport,completeGeoReport,tickGeoReports,projectGeoReports,validateGeoReports,validateGeoReportJournal} from './integral-geopolitical-reports.mjs';
@@ -37,7 +38,7 @@ function initIntegrated(s){initAdmissions(s);initializeSocialContinuity(s);initL
 function tickIntegrated(s){if(!integratedState(s))return;tickAdmissions(s);tickLogistics(s);tickGovernance(s);tickCivic(s);tickRegional(s);tickClans(s);if(s.geopolitics){tickGeoReports(s);tickGeopolitics(s,emit);}}
 function prepExtended(s,aid,x){if(!integratedState(s))return {ok:false,reason:'Ação disponível somente na campanha integrada.'};return MISSION_KINDS.includes(x.kind)?prepareClanMission(s,aid,x):isClanSuccessionAction(x)?prepareClanSuccession(s,aid,x):GEO_REPORT_KINDS.includes(x.kind)?prepareGeoReport(s,aid,x,knownGeoIncident):GEO_KINDS.includes(x.kind)?prepareGeo(s,aid,x):CLAN_KINDS.includes(x.kind)?prepareClan(s,aid,x):REGIONAL_KINDS.includes(x.kind)?prepareRegional(s,aid,x):MYSTERY_KINDS.includes(x.kind)?prepareMystery(s,aid,x):CIVIC_KINDS.includes(x.kind)?prepareCivic(s,aid,x):ADMISSION_KINDS.includes(x.kind)?prepareAdmission(s,aid,x):SOCIAL_CONTINUITY_KINDS.includes(x.kind)?prepareSocialContinuity(s,aid,x):LOGISTICS_KINDS.includes(x.kind)?prepareLogistics(s,aid,x):prepareGovernance(s,aid,x);}
 function completeExtended(s,t,ctx){const x=t.action;return MISSION_KINDS.includes(x.kind)?completeClanMission(s,t.actor,x,ctx):isClanSuccessionAction(x)?completeClanSuccession(s,t.actor,x,ctx):GEO_REPORT_KINDS.includes(x.kind)?completeGeoReport(s,t.actor,x,ctx):GEO_KINDS.includes(x.kind)?completeGeo(s,t.actor,x,ctx,emit):CLAN_KINDS.includes(x.kind)?completeClan(s,t.actor,x,ctx):REGIONAL_KINDS.includes(x.kind)?completeRegional(s,t.actor,x,ctx):MYSTERY_KINDS.includes(x.kind)?completeMystery(s,t):CIVIC_KINDS.includes(x.kind)?completeCivic(s,t.actor,x,ctx):ADMISSION_KINDS.includes(x.kind)?completeAdmission(s,t.actor,x,t):SOCIAL_CONTINUITY_KINDS.includes(x.kind)?completeSocialContinuity(s,t.actor,x,ctx):LOGISTICS_KINDS.includes(x.kind)?completeLogistics(s,t.actor,x,ctx):completeGovernance(s,t.actor,x,ctx);}
-const IDs=SLOT_IDS,isMetaAction=x=>isLineageAction(x)||isCastAction(x), clone=x=>structuredClone(x), hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex'), digest=s=>{const {journal,initialHash,stateHash,...body}=s;return hash(body)}, eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+const IDs=SLOT_IDS,isMetaAction=x=>isLineageAction(x)||isCastAction(x), clone=x=>structuredClone(x), hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex'), digest=s=>{const {journal,initialHash,stateHash,...body}=s;return exactSnapshotHash(body)}, eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
 const integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const str=x=>typeof x==='string'&&x.length>=1&&x.length<=128;
@@ -408,13 +409,13 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
   try{save=JSON.parse(saveJSON)}catch{throw Error('Invalid save JSON.');}
   if(!rec(save))throw Error('Save JSON is not canonical.');
  }
- if(save){if(genre!==undefined&&save.world?.genreProfile?.id!==genre)throw Error('Genre profile is selected only at fresh genesis; cannot change an existing save.');if(save.version!==4)throw Error('Incompatible save: V4 has site-scoped custody; preserve and open older saves in their original version.');check(save);st=saveJSON===undefined?clone(save):save;}
+ if(save){if(genre!==undefined&&save.world?.genreProfile?.id!==genre)throw Error('Genre profile is selected only at fresh genesis; cannot change an existing save.');if(save.version!==4)throw Error('Incompatible save: V4 has site-scoped custody; preserve and open older saves in their original version.');check(save);st=saveJSON===undefined?clone(save):save;sealImportedNPCTasks(st.world,{detach:saveJSON===undefined});}
  else{
   if(!integer(prologueYears,0,100))throw TypeError('Invalid prologue');
   const w=world?clone(world):createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(w);initSociety(w);initProgression(w);initEnterprise(w);initTechnique(w);initGathering(w);initGenre(w,genre??w.genreProfile?.id);if(ruleset!=='v6'||creative||culturePractice||mystery||npcAmbitions||regional||cast)initIntegrated(w);if(mystery)initMystery(w,0);if(cast||npcAmbitions||culturePractice||['dynasty','dynasty-livelihood-v1','dynasty-livelihood-civic-v1','dynasty-livelihood-culture-v1','dynasty-livelihood-npc-v1','dynasty-livelihood-civic-npc-v1','dynasty-livelihood-regional-v1','dynasty-livelihood-clans-v1'].includes(ruleset))initControlSlots(w,0);if(npcAmbitions||culturePractice||['integrated-livelihood-v1','dynasty-livelihood-v1','dynasty-livelihood-civic-v1','dynasty-livelihood-culture-v1','dynasty-livelihood-npc-v1','dynasty-livelihood-civic-npc-v1','dynasty-livelihood-regional-v1','dynasty-livelihood-clans-v1'].includes(ruleset))initLivelihoodPolicy(w);if(regional||['integrated-civic-v1','dynasty-livelihood-civic-v1','dynasty-livelihood-civic-npc-v1'].includes(ruleset))initCivicPolicy(w);if(regional)initRegional(w);if(clans)initClans(w);if(clanMission)initClanMission(w);if(clanSuccession)initClanSuccession(w,0);if(geopolitics)initGeopolitics(w);if(wideLedger&&!wideLedgerEnabled(w))adoptWideLedger(w,0);if((creative||ruleset==='creative')&&!creativeState(w))initCreative(w,0);if((culturePractice||ruleset==='dynasty-livelihood-culture-v1')&&!culturePracticeEnabled(w))initCulturePractice(w);if(npcAmbitions&&!npcAmbitionsEnabled(w))initNPCambitions(w);if(cast)initCast(w,0);
   if(prologueYears)advanceAutonomousPrologue(w,365*prologueYears);
   st={version:4,revision:0,prologueYears,world:w,pending:{p:null,q:null},outcomes:{p:[],q:[]},journal:[]};
-  st.initialHash=st.stateHash=digest(st);check(st);
+  st.initialHash=st.stateHash=digest(st);check(st);sealImportedNPCTasks(st.world,{detach:!!world});
  }
  npcAmbitions=npcAmbitions||npcAmbitionsEnabled(st.world);
  mystery=mystery||mysteryEnabled(st.world);
@@ -490,7 +491,7 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
     const shadow=adoptionPreview();if(!shadow)return fail('Migração exige ambas trajetórias sem tarefas antigas pendentes.');
     if(npcAmbitionsEnabled(shadow.world)&&requestId.startsWith(shadow.world.society.npcAmbitions.prefix))return fail('Request ID namespace reserved for world NPCs.');const pre=evaluate(shadow,x);if(!pre.ok||!isMetaAction(x)&&!integer(pre.duration,1,36500))return fail(pre.reason??'Invalid duration.');
     // Keep historical entries immutable; only new body cloned.
-    const {journal,...body}=st,d={...clone(body),journal:[...journal]},s=adopt(d.world,d.revision),a=s.actors[aid];
+    const {journal,...body}=st,d={...cloneTransactionBody(body),journal:[...journal]},s=adopt(d.world,d.revision),a=s.actors[aid];
     if(isCastAction(x)){
      const day=s.day,outcome=applyCast(s,slot,x,d.revision+1,d.pending,d.outcomes);if(!outcome.ok)return outcome;
      if(x.kind==='release-cast'){try{advancePending(d);reconcileLocality(s);}catch(e){return fail('Uncommitted release continuation: '+e.message);}}
@@ -527,7 +528,7 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
   }
  }
  // Validate bytes after initialization, never convert a historical save implicitly.
- if(saveJSON!==undefined&&JSON.stringify(st)!==saveJSON)throw Error('Save JSON is not canonical.');
+ if(saveJSON!==undefined&&!canonicalJSONEquals(st,saveJSON))throw Error('Save JSON is not canonical.');
  return {controller,summary:()=>({seed:st.world.seed,genre:st.world.genreProfile?.id??'xianxia',revision:st.revision,day:st.world.day,year:Math.floor(st.world.day/365),worlds:Object.keys(st.world.worlds).length,polities:Object.keys(st.world.polities).length,regions:Object.keys(st.world.regions).length,sites:Object.keys(st.world.locality?.sites??{}).length,population:populationTotal(st.world),...(wideLedgerEnabled(st.world)?{ledgerEncoding:'wide-v1'}:{}),actors:activeSlotIds(st.world).map(k=>{const actorId=actorForSlot(st.world,k);return {id:k,...(dynasty?{actorId}:{}),alive:st.world.actors[actorId].alive,pending:!!st.pending[k]};})}),save:()=>clone(st),saveJSON:()=>JSON.stringify(st),lastCommitted,actorHistory,castSummary:()=>clone(castSummary(st.world,st.pending))};
 }
 export function simulateHorizon({seed=20270103,years=100,genre,wideLedger=false}={}){
