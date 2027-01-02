@@ -1,0 +1,121 @@
+# Cultivação — ponto de entrada textual (candidato integrado)
+
+A partida é uma história **regida pelo motor**, não um roteiro gerado em que o
+narrador pode inventar uma recompensa. O texto identifica possibilidades que o
+personagem conhece; o motor é a fonte do resultado, custo, presença e tempo.
+
+## Jornada inicial
+
+Requer Node.js 24+ em sistema POSIX, com SQLite incluído em Node. Sem dependências
+de terceiros, sem saldo externo e sem conexão de IA por padrão.
+
+Criar a primeira partida no local privado padrão:
+
+```sh
+node game/play.mjs --new --genre xianxia
+```
+
+Retomar a mesma:
+
+```sh
+node game/play.mjs --resume --modo solo
+```
+
+Para outra campanha, crie um diretório **fora do clone do Git** e que só seu
+usuário possa acessar, então escolha um nome distinto:
+
+```sh
+mkdir -p -m 700 "$HOME/.local/share/cultivacao/saves"
+node game/play.mjs --new --save "$HOME/.local/share/cultivacao/saves/cosmos.sqlite" --genre xuanhuan
+```
+
+A origem padrão é 16 anos de vida decorrida no mundo; ajuste
+`--seed` ou `--prologue-years` **ao criar**. O gênero escolhe a estrutura
+particular do mundo na origem, não troca o gênero de um save.
+
+No primeiro cenário Xianxia (seed 20270103), por exemplo, você pode digitar
+`conversar com Lin Bo sobre aprender o ofício`, confirmar `SIM`, e depois
+`aprender com Lin Bo por 30 dias`. A presença, o consentimento, os recursos e
+as necessidades reais valem sempre. O mestre pode cansar antes dos 30 dias: leia o pagamento e os dias efetivos no diário e escolha outro trabalho, descanso ou retorno posterior. Outro cenário pode não oferecer esse mestre.
+`SIM` confirma somente a ação que acabou de ser apresentada. A previsão não é
+promessa de sucesso. `:cancelar` não passa tempo.
+
+### Modo solo e dupla
+
+No modo solo, o segundo protagonista recebe uma política limitada de
+subsistência que só lê sua própria visão e executa ações reais. Não usa recursos
+do primeiro nem inventa atos; para assim que o jogador volta a poder agir. Isso
+**não é ainda um rival ambicioso governado por IA**, não demonstra duas sagas
+hostis independentes. Caso a política fique sem opção viável, o jogo explica
+o bloqueio ao invés de avançar magicamente. `:continuar` retoma apenas um
+compromisso autorizado interrompido pelo orçamento de decisões. Para controlar
+ambos manualmente use `--modo dupla` e `:ator p` ou `:ator q`. A tela
+mostra só o ator selecionado; isto é hotseat local, **não autenticação de rede**.
+Ao abrir uma campanha existente ou usar --resume, informe --modo solo ou --modo dupla explicitamente: o arquivo não guarda quem controla o segundo protagonista, e o jogo não pode trocar esse controle por engano. As duas origens são fisicamente distantes; o motor não concede contato por
+decreto.
+
+### Mestre opcional com IA local
+
+```sh
+node game/play.mjs --resume --modo solo --provider ollama --url http://127.0.0.1:11434 --model NOME_DO_MODELO
+```
+
+Ou `--provider openai-compatible` e a URL local explícita de seu servidor
+(por exemplo `http://127.0.0.1:1234/v1`). Nenhum endpoint é descoberto, contatado
+ou escolhido automaticamente. Sem modelo, o interpretador de frases é
+determinístico, não uma IA. A IA só traduz uma intenção adicional em uma proposta
+de ação ou consulta **à projeção visível** do ator; não decide o resultado. Erro,
+ambiguidade ou ação inexistente nunca inventam efeitos. O modelo não modifica
+nada antes da confirmação do jogador e não autoriza rotinas.
+
+`:acoes` exibe o contrato textual para ações avançadas. Também aceitamos
+`:ação {"kind":"rest","days":2}` com validação estrita do motor. Não tratar a
+existência de uma regra no contrato como disponibilidade na situação particular.
+
+### Gravação e retomada
+
+Cada ação aceita é persistida antes da confirmação de retorno pelo store.
+Se você perde a resposta de uma operação, reabra o save e consulte
+`:ultimo` (última decisão própria registrada), além de `:ver` e `:diario`.
+Não execute novamente uma intenção cujo resultado ainda desconhece. Os efeitos
+não são reexecutados automaticamente ao iniciar. A última decisão do mesmo ator
+em outro processo pode não ser a sua ação; por isso não há alegação de
+reconciliação automática de clientes concorrentes.
+
+## Resultado esperado e efeito proibido
+
+- Entrada jogável por texto em fluxo de decisões e observações: iniciar, viver
+  uma etapa real, retomar a mesma história, examinar seus resultados.
+- Proibidos: inventar narrativa causadora de estado, ocultar passagem de tempo
+  ou falha, executar sem confirmação, divulgar projeção do outro protagonista
+  em solo, duplicar persistência ou testar usando saves reais do usuário.
+- O diário textual mostra até os 20 desfechos recentes da projeção. Não afirmar
+  que é pesquisa de toda história remota. A última decisão canônica permite
+  distinguir a gravação da conclusão do compromisso.
+- Sem alegação de qualidade visual (terminal textual), adaptação Windows,
+  campanha de milhões de anos, agente de rivalidade estratégica ou integração
+  real com modelo local até serem medidos.
+
+## Provas
+
+```sh
+node --test game/session.test.mjs game/play.test.mjs
+```
+
+Os testes da interface exercitam confirmação, contraprovas de tradução
+ambígua, proposta malformada de modelo, rotinas, projeção isolada e apresentação
+sem caracteres de controle. O teste do ponto de entrada usa o processo real
+e uma campanha sintética persistida, não fixture de resultados ou mock do motor.
+
+Prova do recorte integrado em Linux/Node 24.24.0, seed 20270103,
+snapshot congelado: **16/16 grupos PASSARAM** (50,21 s; uma execução).
+O protagonista iniciou aos 16 anos, dia 5840. Após diálogo com Lin Bo,
+tentou 30 dias de aprendizagem; a disponibilidade do mestre interrompeu
+em **12 dias efetivos**, com 36 moedas e 24 materiais produzidos.
+O jogador escolheu então 18 dias de trabalho artesanal local. Dia 5871:
+90 moedas recebidas por 30 dias produtivos, competência craft ainda 1,
+12 dias de aprendizado registrados. Cancelamento e contato com rival
+desconhecido permaneceram sem efeito. A mesma campanha foi reaberta e
+a projeção permaneceu idêntica. Xuanhuan teve prova hotseat separada
+com dois protagonistas distintos e avanço conjunto de um dia; não
+prova encontro épico, duas sagas completas ou integração com IA externa.

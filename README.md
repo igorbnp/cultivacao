@@ -1,6 +1,24 @@
 # Cultivação · Mundo vivo
 
-RPG de simulação em 2D, com tempo autônomo, território procedural, habitantes e recursos materiais. Esta é a reconstrução da versão incremental 0.1; a estrutura e regras da 0.2 não tratam Xianxia como uma etapa a ser convertida em Xuanhuan. O mundo, os personagens, os nomes e as ilustrações são originais.
+RPG de mesa solo ou dupla, em mundo persistente original. As histórias começam em origens mortais e são resolvidas pelo motor: tempo, família, trabalho, deslocamento, aprendizado, instituições e cultivo precisam de causas e recursos existentes. Xianxia e Xuanhuan são cosmologias independentes escolhidas na criação da campanha.
+
+## Jogar a candidata textual 0.3
+
+**Candidata em desenvolvimento, não versão final.** Linux/POSIX, Node.js 24+; sem dependências externas. Para começar uma campanha privada, fora do checkout:
+
+```sh
+npm run play -- --new --genre xianxia
+```
+
+Retomar a mesma campanha:
+
+```sh
+npm run play -- --resume --modo solo
+```
+
+O terminal recebe intenções em português. Por exemplo, converse com um personagem realmente encontrado, proponha uma aprendizagem e confirme `SIM`; o relógio e a subsistência avançam apenas pelo motor. Use `:ver`, `:diario`, `:acoes` e `:ajuda`. O segundo protagonista tem sua própria trajetória; o modo solo atual usa uma política limitada de subsistência e não um rival estratégico. O modo dupla possibilita controle local separado. Ao continuar uma partida, escolha explicitamente `--modo solo` ou `--modo dupla`; jamais atribuímos ao computador o outro protagonista por uma retomada implícita. A IA local é opcional e traduz intenções para ações, sem decidir resultados. Leia o [manual do RPG](game/README.md).
+
+**Não há promessa de simulação perfeita.** O motor híbrido modela oito mundos, 64 polidades e 1.024 regiões; a maior parte da população é agregada por coortes. Participantes e instituições identificados têm estado próprio. Campanhas de milhões de anos, domínio completo de mundos, guerra entre impérios, criatividade sem limites de regras e integração real com um modelo local são objetivos ainda não aprovados. Acompanhe [arquitetura](docs/architecture-rpg-v03.md), [pesquisa](docs/research-rpg-v03.md) e [resultados da candidata](docs/verification-rpg-v03.md).
 
 ## Jogar a candidata 0.2 localmente
 
@@ -25,13 +43,14 @@ A versão incremental inicial continua no [GitHub Pages](https://igorbnp.github.
 ```sh
 npm test
 npm run test:sim
+npm run test:rpg
 npm run test:sim:browser
 npm run bench:sim
 npm run stress:sim
 node tests/anti-clicker-v01.mjs
 ```
 
-Node.js 22 ou posterior. O último comando é uma contraprova explícita da versão legada, não um critério de aprovação. A prova de interface usa Chromium instalado e perfis temporários, sem acessar partidas reais.
+Node.js 22 ou posterior para as versões web; o RPG textual exige Node 24+ em POSIX. O último comando é uma contraprova explícita da versão legada, não um critério de aprovação. A prova de interface usa Chromium instalado e perfis temporários, sem acessar partidas reais.
 
 - [Documentação legada 0.1](docs/architecture.md)
 - [Pesquisa 0.1](docs/research.md)
