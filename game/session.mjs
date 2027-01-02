@@ -114,7 +114,7 @@ export function parseIntent(text, view) {
   if(clanMatch){const branch=knownId(clanMatch[1],view.clans?.branches??[],'o pavilhão conhecido');return typeof branch==='string'?action({kind:'clan-renew-license',branch}):branch;}
   clanMatch=t.match(/^pedir licenca de portal (.+?) pelo pavilhao (.+)$/);
   if(clanMatch){const branch=knownId(clanMatch[2],view.clans?.branches??[],'o pavilhão conhecido'),gate=knownId(clanMatch[1],(view.clans?.gatePetitionTargets??[]).map(g=>({id:g.gate})),'o portal levantado');return typeof branch==='string'&&typeof gate==='string'?action({kind:'clan-petition-gate',branch,gate}):typeof branch==='string'?gate:branch;}
-  if(['ver assentos regionais','ver endossos','ver coordenacao regional'].includes(t))return view.regional?observe('regional'):ask('Coordenação regional não habilitada.');
+  if(['ver assentos regionais','ver endossos','ver coordenacao regional','ver merito regional'].includes(t))return view.regional?observe('regional'):ask('Coordenação regional não habilitada.');
   let regionalMatch=t.match(/^pedir endosso de (.+?) no mandato (.+)$/);
   if(regionalMatch){const resident=knownPerson(regionalMatch[1],view,view.society?.localPeople??[]),mandate=knownId(regionalMatch[2],view.civic?.petitions??[],'o mandato conhecido');return typeof resident==='string'&&typeof mandate==='string'?action({kind:'regional-request-endorsement',resident,mandate}):typeof resident==='string'?mandate:resident;}
   regionalMatch=t.match(/^(apoiar|opor|retirar apoio) endosso (?!civico\b)(.+)$/);
