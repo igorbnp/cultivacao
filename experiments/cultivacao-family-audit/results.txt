@@ -1,0 +1,17 @@
+✔ promotion transfers existing population, household only consensual and no auto-pooling (8.124989ms)
+✔ consensual timed birth, actual resources and local dependent care; decline, withdrawal of care, guardian consent (8.88454ms)
+✔ death during planned gestation refunds escrow only at household, no birth or duplicate death (2.068686ms)
+✔ inheritance and institutional office split; distant heir needs physical travel and own nomination not blood (1.904262ms)
+✔ in-transit death strands actual property, no remote claim or teleport (0.500922ms)
+✔ mutants and projection detachment: population mint, negative offsets, parent cycle, missing birth, duplicate estate custody (3.158042ms)
+✔ a minor estate entitlement remains held, and voluntary exit does not erase lineage or grab household property (1.413656ms)
+✔ consent record missing or altered is rejected, unrelated observer cannot inspect private plans or will (1.007173ms)
+✔ independent reviewer counterexamples are rejected after hardening (2.569619ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 139.618273
