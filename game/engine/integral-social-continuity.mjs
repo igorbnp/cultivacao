@@ -1,3 +1,4 @@
+import {isControlledActor} from './integral-controller-slots.mjs';
 /** World-continuous family, individual property and actor-scoped social knowledge.
  * No independent actor, calendar, or resource ledger. All custody stays in the
  * canonical world inventories except prepaid gestation stores and family stores,
@@ -85,7 +86,7 @@ export function validSocialContinuityAction(x){
  if(own(x,'resource')&&!R.includes(x.resource)||own(x,'amount')&&!int(x.amount,1,1000))return false;
  return true;
 }
-const npc=a=>!['p','q'].includes(a.id);
+const npc=(s,a)=>!isControlledActor(s,a.id);
 const reliefInstitutions=new WeakMap();
 function reliefInstitution(s,aid){
  let index=reliefInstitutions.get(s);
@@ -97,7 +98,7 @@ function reliefInstitution(s,aid){
  * Adults controlled by players must work/buy or receive agreed support. */
 export function integratedRelief(s,a,resource){
  const c=continuity(s);if(!c||!['food','water'].includes(resource)||!a.alive||a.travel||a.inventory[resource]>0||a.traits.continuityBorn&&age(s,a)<16)return false;
- if(!npc(a)&&age(s,a)>=16)return false;
+ if(!npc(s,a)&&age(s,a)>=16)return false;
  const site=siteFor(s,a);if(!site)return false;
  const t=reliefInstitution(s,a.id).find(t=>t.status==='active'&&t.site===site.id&&t.members.includes(a.id)&&t.treasury[resource]>0);
  if(t&&move(t.treasury,a.inventory,resource,1)){
@@ -113,7 +114,7 @@ const pendingOffer=(c,type,a,b)=>Object.values(c?.offers??{}).some(o=>o.type===t
 // NPC choice depends on the other party, trust, means, immediate commitments,
 // and institutional role. It is neither an unconditional yes nor a reroll.
 function npcConsent(s,o){
- const a=alive(s,o.from),b=alive(s,o.to);if(!a||!b||!local(s,a,b)||!npc(b))return {accept:false,reason:'Não há presença para uma decisão.'};
+ const a=alive(s,o.from),b=alive(s,o.to);if(!a||!b||!local(s,a,b)||!npc(s,b))return {accept:false,reason:'Não há presença para uma decisão.'};
  const trust=score(s,b,a),duties=Object.values(s.society.contracts??{}).some(x=>x.worker===b.id&&x.status==='active');
  if(b.traits.hostile===true)return {accept:false,reason:'Não quero assumir esse compromisso.'};
  if(b.hp<40||b.energy<10)return {accept:false,reason:'Preciso preservar minha saúde antes de me comprometer.'};
@@ -174,7 +175,7 @@ function resolve(s,o,accept){
  o.resolutionReceipt=privateEvent(s,'social-offer-resolved',[a.id,b.id],{offer:o.id,decision:o.status,from:a.id,to:b.id,type:o.type,site:a.site,region:a.region}).id;
  if(!accept)return done('social-declined',{offer:o.id});
  if(o.type==='guardian'){
-  const child=alive(s,o.child);child.traits.guardians.push(b.id);if(npc(b))b.traits.continuityCare=true;
+  const child=alive(s,o.child);child.traits.guardians.push(b.id);if(npc(s,b))b.traits.continuityCare=true;
   memory(s,[a.id,b.id],'fact',{kind:'guardianship-established',people:[a.id,b.id],child:child.id,site:child.site,day:s.day});
   return done('guardianship-established',{offer:o.id,child:child.id,guardian:b.id});
  }
@@ -187,7 +188,7 @@ function resolve(s,o,accept){
  const h=knownHousehold(s,a.id),key=next(c,'gestation'),escrow=bag(),attribution=Object.fromEntries(h.partners.map(k=>[k,bag()]));
  for(const k of ['food','water'])if(!debitHousehold(h,k,8,escrow,attribution))throw Error('Prepaid gestation custody mismatch');
  c.gestations[key]={id:key,household:h.id,parents:[a.id,b.id],site:h.site,status:'pending',name:o.name,startedAt:s.day,dueDay:s.day+270,escrow,attribution,offer:o.id,carePaid:0,knownOutcome:{}};
- for(const p of [a,b])if(npc(p))p.traits.continuityCare=true;
+ for(const p of [a,b])if(npc(s,p))p.traits.continuityCare=true;
  return done('descendant-planned',{gestation:key,dueDay:s.day+270,offer:o.id});
 }
 function debitHousehold(h,k,n,to,attribution){
@@ -211,9 +212,9 @@ export function completeSocialContinuity(s,aid,x,ctx){
  switch(x.kind){
  case 'propose-household':case 'plan-descendant':{
   const o=offer(s,a,b,x.kind==='propose-household'?'household':'descendant',x.name?{name:x.name.trim()}:{});
-  return done('social-proposed',{offer:o.id,target:o.to,npcDecisionPending:npc(b)});
+  return done('social-proposed',{offer:o.id,target:o.to,npcDecisionPending:npc(s,b)});
  }
- case 'propose-guardian':{const o=offer(s,a,b,'guardian',{child:x.child});return done('social-proposed',{offer:o.id,target:o.to,npcDecisionPending:npc(b)});}
+ case 'propose-guardian':{const o=offer(s,a,b,'guardian',{child:x.child});return done('social-proposed',{offer:o.id,target:o.to,npcDecisionPending:npc(s,b)});}
  case 'respond-household':case 'respond-descendant':case 'respond-guardian':return resolve(s,c.offers[x.offer],x.accept);
  case 'household-contribute':{
   if(!move(a.inventory,h.stock,x.resource,x.amount))throw Error('Contribution changed');
@@ -292,14 +293,14 @@ export function tickSocialContinuity(s){
  // An NPC who accepted care contributes one surplus ration only when needs
  // exist and retains a reserve. The player can see the resulting balances.
  for(const h of Object.values(c.households))if(h.status==='active'&&h.members.some(k=>{const a=alive(s,k);return a?.traits.continuityBorn&&age(s,a)<16;}))for(const k of h.partners){
-  const a=alive(s,k);if(!a||!npc(a)||a.travel||a.site!==h.site||a.traits.continuityCare!==true)continue;
+  const a=alive(s,k);if(!a||!npc(s,a)||a.travel||a.site!==h.site||a.traits.continuityCare!==true)continue;
   for(const r of ['food','water'])if(h.stock[r]<7&&a.inventory[r]>2&&move(a.inventory,h.stock,r,1))h.contributions[k][r]++;
  }
  for(const o of Object.values(c.offers)){
   if(o.status!=='pending'||o.day>=s.day)continue;
   const a=alive(s,o.from),b=alive(s,o.to);
   if(!a||!b||s.day-o.day>30){o.status='expired';o.resolvedAt=s.day;o.resolutionReceipt=privateEvent(s,'social-offer-resolved',[o.from,o.to],{offer:o.id,decision:o.status,from:o.from,to:o.to,type:o.type,site:o.site}).id;continue;}
-  if(npc(b)&&local(s,a,b)){const choice=npcConsent(s,o);if(choice.accept&&!offerEligible(s,o,a,b)){o.reason='As condições da proposta mudaram.';resolve(s,o,false);}else{o.reason=choice.reason;resolve(s,o,choice.accept);}}
+  if(npc(s,b)&&local(s,a,b)){const choice=npcConsent(s,o);if(choice.accept&&!offerEligible(s,o,a,b)){o.reason='As condições da proposta mudaram.';resolve(s,o,false);}else{o.reason=choice.reason;resolve(s,o,choice.accept);}}
  }
  for(const g of Object.values(c.gestations)){
   if(g.status==='pending'){

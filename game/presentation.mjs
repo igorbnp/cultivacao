@@ -13,10 +13,16 @@ function jobName(j){return roleNames[j]??j}
 export function scene(v,{compact=false}={}){
   const w=v.world,a=w.actor;
   const title=`DIA ${v.day}  •  ANO ${v.year}  •  ${safeLine(v.genre?.profile?.name??v.genre?.id??'Mundo de cultivo')}`;
-  const state=`${a.name} | ${w.age} anos | ${a.alive?'Vivo':'Morto'} | nível ${a.rank} | saúde ${a.hp}/${a.maxHp} | energia ${a.energy}/${a.maxEnergy}`;
+  const state=`${a.name} | ${w.age===null?'idade final não registrada':w.age+' anos'} | ${a.alive?'Vivo':'Morto'} | nível ${a.rank} | saúde ${a.hp}/${a.maxHp} | energia ${a.energy}/${a.maxEnergy}`;
   const location=`${w.site?.name??w.region?.name??'Local não projetado'} • ${w.world.name}`;
   const introduction=a.alive?`${a.name} está em ${w.site?.name??w.region?.name??'um local não detalhado'}, no mundo ${w.world?.name??'não identificado'}.`:`A trajetória de ${a.name} terminou; o mundo continua.`;
   const lines=[title,row(introduction),row(state),row(location),row(w.site?.description??''),row(resourceLine(a.inventory)),v.pending?row(`Compromisso em curso: ${kindNames[v.pending.action.kind]??v.pending.action.kind} até o dia ${v.pending.dueDay}.`):v.needsDecision?'Você pode agir.':'Nenhuma decisão disponível.'];
+  if(v.dynasty){
+   const d=v.dynasty;
+   lines.push(row(`LINHAGEM ${d.slot} | geração ${d.generation} | ${({living:'viva','succession-available':'sucessão disponível','line-ended-or-waiting':'sem sucessor disponível',retired:'encerrada'})[d.status]??d.status}`));
+   if(d.status==='succession-available')lines.push(row('Descendentes conhecidos disponíveis: '+d.candidates.filter(c=>c.available).map(c=>c.name+' ['+c.id+']').join('; ')+'. Continuar linhagem não transfere posses, nível ou autoridade.'));
+   if(['succession-available','line-ended-or-waiting'].includes(d.status))lines.push('Use "ver linhagem" para consultar; "encerrar linhagem" é definitivo.');
+  }
   if(compact)return lines.join('\n')+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
   const near=(v.society?.localPeople??w.actors??[]).map(n=>`  ${n.name} [${n.id}] — ${jobName(n.role??n.profession)}; vínculo ${n.relation??'desconhecido'}`);
@@ -46,6 +52,8 @@ export function outcome(o,view=null){
    if(advice.market)desc+=` Preços locais: ${resourceLine(advice.market)}.`;
  }
  else if(r.type==='arrived')desc=`Chegou a ${knownName(view,r.site)} após ${r.days} dias.`;
+ else if(r.type==='lineage-continued')desc='Controle transferido para '+knownName(view,r.actor)+', geração '+r.generation+'. Nenhum nível, posse ou autoridade foi herdado automaticamente.';
+ else if(r.type==='lineage-retired')desc='Linhagem encerrada definitivamente no dia '+r.retiredAt+'. O mundo continua; compromissos previamente autorizados do outro protagonista são preservados.';
  else if(r.type==='rested')desc=`Descansou ${r.days} dia(s); energia ${r.energy}, saúde ${r.hp}.`;
  else if(r.type==='bought'||r.type==='basket-bought')desc=`Pagou ${r.coin} moedas; comprou ${resourceLine(r.goods)}.`;
  else if(r.type==='sought')desc=`Pessoas encontradas: ${(r.matches??[]).map(m=>m.name+' ['+m.id+']').join(', ')||'nenhuma'}.`;
@@ -87,6 +95,8 @@ export function outcome(o,view=null){
 export function describeAction(x,view=null){
  const person=id=>knownName(view,id);
  switch(x.kind){
+  case 'continue-lineage':return 'Continuar a linhagem com '+person(x.target)+' (sem transferência automática de posses, nível ou autoridade)';
+  case 'retire-lineage':return 'Encerrar definitivamente esta linhagem';
   case 'talk':return `Conversar com ${person(x.target)} sobre ${x.topic}`;
   case 'apprentice':return `Aprender com ${person(x.mentor)} por ${x.days} dias`;
   case 'work':return `Trabalhar como ${jobName(x.profession)} por ${x.days} dias`;
@@ -167,6 +177,7 @@ Você pode agir por texto, por exemplo:
   cultivar espírito por 7 dias
   ver admissões / consultar admissão na [instituição conhecida]
   ver família / ver memória / ver herança
+  ver linhagem / continuar linhagem com [ID conhecido] / encerrar linhagem
   ver pactos / ver portais / ver correio
   enviar carta para Lin Bo em até 30 dias: mensagem
 Para ações fora da tradução de frases, use :ação seguido de objeto JSON.

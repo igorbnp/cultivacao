@@ -24,7 +24,7 @@ const create=file=>openStore({path:file,seed:123,prologueYears:0,createOnly:true
 run('actual fresh game, private one-row save, refusal, replay, close, reload',()=>sandbox(async(dir,file)=>{
  let s=await create(file);
  try {
-  assert.deepEqual(Object.keys(s).sort(),['close','lastCommitted','preview','submit','view']);
+  assert.deepEqual(Object.keys(s).sort(),['actorHistory','close','lastCommitted','preview','submit','view']);
   assert.equal(fs.statSync(file).mode&0o777,0o600);assert.equal(fs.statSync(dir).mode&0o777,0o700);
   const before=raw(file), view=s.view('p');assert.equal(view.revision,0);assert.equal(s.lastCommitted('p'),null);assert.equal(before.digest,sha(before.state));
   assert.equal(s.preview('p',rest).ok,true);assert.deepEqual(raw(file),before);

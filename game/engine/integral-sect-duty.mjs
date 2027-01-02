@@ -1,7 +1,8 @@
+import {isControlledActor} from './integral-controller-slots.mjs';
 /** Local voluntary sect service and study, paid from real accounts. */
 import {siteFor,sameSite} from './integral-locality.mjs';
 import {emit} from './integral-world.mjs';
-const disciplineSkill={spirit:'cultivation',body:'combat',craft:'craft'},ids=['p','q'];
+const disciplineSkill={spirit:'cultivation',body:'combat',craft:'craft'};
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const fail=(code,reason)=>({ok:false,code,reason});
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(v=>Object.hasOwn(x,v));
@@ -14,7 +15,7 @@ const occupant=(s,id)=>Object.values(s.society.contracts??{}).some(c=>c.worker==
 const relationScore=(s,a,b)=>s.society.relations[a+':'+b]??0;
 function context(s,aid,mentor){
  const a=s.actors[aid],m=s.actors[mentor],t=m&&s.society.institutions[m.faction],site=a&&siteFor(s,a);
- if(!a?.alive||!m?.alive||ids.includes(m.id)||!site||a.travel||m.travel||!sameSite(s,a,m)||t?.kind!=='sect'||t.status!=='active'||t.site!==a.site||!t.members.includes(m.id)||m.rank<1||m.traits?.hostile||relationScore(s,m.id,a.id)<-5||occupant(s,m.id))return null;
+ if(!a?.alive||!m?.alive||isControlledActor(s,m.id)||!site||a.travel||m.travel||!sameSite(s,a,m)||t?.kind!=='sect'||t.status!=='active'||t.site!==a.site||!t.members.includes(m.id)||m.rank<1||m.traits?.hostile||relationScore(s,m.id,a.id)<-5||occupant(s,m.id))return null;
  const skill=disciplineSkill[t.discipline];if(!skill)return null;
  return {a,m,t,site,skill,account:account(s,a,t),member:a.faction===t.id&&t.members.includes(a.id)};
 }
