@@ -1,4 +1,5 @@
 import {addCounter,addResource} from './integral-wide-ledger.mjs';
+import {ambitionConsent} from './integral-npc-ambition-state.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** World-continuous family, individual property and actor-scoped social knowledge.
  * No independent actor, calendar, or resource ledger. All custody stays in the
@@ -44,6 +45,13 @@ function memory(s,witnesses,form,claim,speaker=null){
  const c=continuity(s);if(!c)return null;
  const key=next(c,'memory'),w=dedup(witnesses),event=privateEvent(s,'social-memory',w,{memory:key,form,claimKind:claim.kind,speaker});c.memory[key]={id:key,day:s.day,form,claim:structuredClone(claim),witnesses:w,speaker,receipt:event.id};
  return key;
+}
+/** Called only by canonical successful NPC personal-ration transfer. No
+ * automatic partnership; the receipt witnesses actual assistance. */
+export function observePersonalAid(s,a,b,resource,amount,task){
+ if(!continuity(s)||!local(s,a,b)||!known(s,a,b)||!['food','water'].includes(resource)||!int(amount,1,2)||typeof task!=='string')return false;
+ relationshipEvidence(s,a,b,2,'actual-personal-aid');
+ memory(s,[a.id,b.id],'fact',{kind:'personal-aid',people:[a.id,b.id],site:a.site,day:s.day,resource,amount,task});return true;
 }
 function addMeeting(s,a,b){
  const c=continuity(s),key=sorted([a.id,b.id]).join('|');
@@ -120,6 +128,7 @@ function npcConsent(s,o){
  if(b.traits.hostile===true)return {accept:false,reason:'Não quero assumir esse compromisso.'};
  if(b.hp<40||b.energy<10)return {accept:false,reason:'Preciso preservar minha saúde antes de me comprometer.'};
  if(duties)return {accept:false,reason:'Já assumi um contrato de trabalho; não tenho disponibilidade agora.'};
+ const ambition=ambitionConsent(s,o,a,b,trust);if(ambition)return {accept:false,reason:ambition};
  if(o.type==='guardian'){
   const child=alive(s,o.child);if(!child||!local(s,b,child)||age(s,b)<18||trust<10||b.inventory.food+b.inventory.coin<2)return {accept:false,reason:'Não tenho a presença, os meios ou a confiança para cuidar de outra criança.'};
   return {accept:true,reason:'Conhecemos a família; aceito a responsabilidade diária de cuidado.'};
@@ -374,10 +383,11 @@ export function validateSocialContinuity(s){
   }
   const validClaim=(m,claim,shared=false)=>{
    if(!rec(claim)||!int(claim.day,c.activatedAt,m.day))return false;
-   if(['meeting','household-formed','birth','guardianship-established'].includes(claim.kind)){
+   if(['meeting','household-formed','birth','guardianship-established','personal-aid'].includes(claim.kind)){
     if(!actors(claim.people)||claim.people.length!==2||!s.locality.sites[claim.site])return false;
     if(!shared&&claim.kind!=='birth'&&sorted(claim.people).join('|')!==sorted(m.witnesses).join('|'))return false;
     if(!shared&&claim.kind==='birth'){const g=Object.values(c.gestations).find(v=>v.child===claim.child);if(!g||m.witnesses.some(k=>!claim.people.includes(k)||g.knownOutcome[k]?.source!=='witnessed'||g.knownOutcome[k]?.day!==claim.day))return false;}
+    if(claim.kind==='personal-aid'){const t=s.society.npcAmbitions?.tasks?.[claim.task];if(!t||t.status!=='completed'||t.domain!=='aid'||t.actor!==claim.people[0]||t.target!==claim.people[1]||t.site!==claim.site||t.endedAt!==claim.day||t.result?.resource!==claim.resource||t.result?.amount!==claim.amount)return false;}
     if(claim.kind==='household-formed'&&(!c.households[claim.household]||c.households[claim.household].formedAt!==claim.day))return false;
     if(claim.kind==='birth'&&(!s.actors[claim.child]?.traits.continuityBorn||s.actors[claim.child].bornAt!==claim.day))return false;
     if(claim.kind==='guardianship-established'&&!s.actors[claim.child]?.traits.guardians?.includes(claim.people[1]))return false;

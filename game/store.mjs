@@ -188,7 +188,7 @@ function createFile(file, options) {
  */
 export async function openStore({path:input,seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false,mystery=false,createOnly=false,resumeOnly=false}={}) {
  if(typeof mystery!=='boolean')throw Error('Mystery requires explicit boolean.');
- if(!['integrated','dynasty','integrated-livelihood-v1','dynasty-livelihood-v1','integrated-civic-v1','dynasty-livelihood-civic-v1'].includes(ruleset))throw Error('Unknown persistent RPG ruleset.');
+ if(!['integrated','dynasty','integrated-livelihood-v1','dynasty-livelihood-v1','integrated-civic-v1','dynasty-livelihood-civic-v1','dynasty-livelihood-npc-v1','dynasty-livelihood-civic-npc-v1'].includes(ruleset))throw Error('Unknown persistent RPG ruleset.');
  if(Number(process.versions.node.split('.')[0])<24)throw Error('Persistent tabletop requires Node.js 24 or newer.');
  if(typeof createOnly!=='boolean'||typeof resumeOnly!=='boolean'||(createOnly&&resumeOnly))throw Error('Choose create or resume, not both.');
  const file=verifyPath(input), existed=privateFile(file,{missing:true,allowTwoLinks:true});

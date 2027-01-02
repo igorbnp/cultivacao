@@ -1,0 +1,8 @@
+/** Persistent NPC intent is separate from physical world state and player slots.
+ * Derived preference is fictional and stable; it never grants skill, kinship,
+ * access, goods, or evidence. */
+export const npcAmbitionsEnabled=s=>s.society?.npcAmbitions?.version===1;
+export function preference(s,a){let h=(s.seed^2166136261)>>>0;for(const c of a.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return (a.rank>=1?['research','explore','research','family']:['explore','family','study','explore'])[h%4];}
+export function initNPCambitions(s,journal=[]){if(!s.admissions||!s.controlSlots||s.society?.livelihoodPolicy?.version!==1)throw Error('NPC ambitions require integrated lineage and livelihood.');if(s.society.npcAmbitions)return s;const refs=[...Object.keys(s.gathering?.receipts??{}),...journal.map(r=>r.requestId)];let n=0,prefix;do{prefix='npc-task-'+s.seed+'-'+s.day+'-'+(n++)+':';}while(refs.some(id=>id.startsWith(prefix)));s.society.npcAmbitions={prefix,version:1,adoptedAt:s.day,lastTick:s.day,sequence:0,people:{},tasks:{},metrics:{started:0,completed:0,interrupted:0}};return s;}
+export function npcAmbitionBusy(s,id){if(!npcAmbitionsEnabled(s))return false;const z=s.society.npcAmbitions;return !!z.people[id]?.active||Object.values(z.people).some(p=>p.active&&z.tasks[p.active]?.target===id);}
+export function ambitionConsent(s,o,a,b,trust){if(!npcAmbitionsEnabled(s))return null;if(npcAmbitionBusy(s,b.id))return 'Já estou comprometido com outra tarefa.';if(['household','descendant'].includes(o.type)&&(s.society.npcAmbitions.people[b.id]?.orientation??preference(s,b))!=='family'&&trust<30)return 'Minha prioridade atual é outra; não quero assumir esse compromisso familiar.';return null;}
