@@ -14,9 +14,17 @@ function reportEvidence(s,r,former,aid){
  const job=s.logistics?.jobs?.[r.job],v=s.geopolitics?.incidents?.[r.incident],h=r.snapshot?.harm;
  return r.recipient===aid&&r.status==='delivered'&&job?.status==='delivered'&&job.to===aid&&r.deliveredAt===job.deliveredAt&&r.deliveredAt<=s.day&&targetDeath(h,former)&&targetDeath(v?.harm,former)&&h.day===deathDay(s,former)&&r.snapshot.site===estate(s,former)?.site;
 }
+// The event ring deliberately evicts old events. Archive boundaries and
+// per-kind counts constrain historical evidence but do not authenticate a
+// coherently rewritten save. Retained events are always matched exactly.
+function archivedEvent(s,kind,day,receipt){
+ const a=s.archive,first=s.events[0]?.id??s.seq+1;
+ return int(a?.count,1,s.seq)&&int(a.lastDay,day,s.day)&&int(a.kinds?.[kind],1,a.count)&&(receipt===undefined||int(receipt,1,Math.min(a.count,first-1)));
+}
 function clanEvidence(s,clan,former,sourceDay,site){
  const t=s.society.institutions[clan],v=s.clanSuccession?.records?.[clan]?.vacancies?.find(v=>v.leader===former&&v.knownAt===sourceDay);
- return t?.site===site&&!!v?.notice&&v.deathDay===deathDay(s,former)&&s.events.some(e=>e.kind==='clan-vacancy-known'&&e.public===true&&e.former===former&&e.institution===clan&&e.site===site&&e.day===sourceDay);
+ const retained=s.events.filter(e=>e.kind==='clan-vacancy-known'&&e.former===former&&e.institution===clan);
+ return t?.site===site&&!!v?.notice&&v.deathDay===deathDay(s,former)&&(retained.length?retained.length===1&&retained[0].public===true&&retained[0].site===site&&retained[0].day===sourceDay:archivedEvent(s,'clan-vacancy-known',sourceDay));
 }
 export function familyDeathKnown(s,aid,former){
  if(s.actors[former]?.alive!==false)return false;
@@ -64,22 +72,25 @@ export function projectFamilyDeathNotices(s,aid){
  return Object.entries(book(s)??{}).flatMap(([former,by])=>by[aid]?[{former,day:by[aid].day,source:by[aid].source,sourceDay:by[aid].sourceDay}]:[]);
 }
 export function validateFamilyDeaths(s){
- const c=s.society.continuity,z=c.deathKnowledge;if(z===undefined)return !s.events.some(e=>e.kind==='family-death-notice')&&(!scopedFamilyDeath(s)||Object.values(c.households).every(h=>h.status!=='bereaved'||historical(s,h.departed)));
+ const c=s.society.continuity,z=c.deathKnowledge;if(z===undefined)return !(s.archive?.kinds?.['family-death-notice']??0)&&!s.events.some(e=>e.kind==='family-death-notice')&&(!scopedFamilyDeath(s)||Object.values(c.households).every(h=>h.status!=='bereaved'||historical(s,h.departed)));
  if(!scopedFamilyDeath(s)||!rec(z))return false;
  try{
-  const events=new Map(s.events.filter(e=>e.kind==='family-death-notice').map(e=>[e.id,e])),seen=new Set();
+  const events=new Map(s.events.filter(e=>e.kind==='family-death-notice').map(e=>[e.id,e])),seen=new Set(),retainedSeen=new Set(),archivedSources=new Set();let archivedNotices=0;
   for(const [former,by]of Object.entries(z)){
    if(s.actors[former]?.alive!==false||historical(s,former)||!rec(by)||!estate(s,former))return false;
    for(const [aid,r]of Object.entries(by)){
     if(!s.actors[aid]||aid===former||!rec(r)||Object.keys(r).length!==6||!int(r.day,deathDay(s,former),s.day)||!int(r.sourceDay,deathDay(s,former),r.day)||!s.locality.sites[r.site]||seen.has(r.receipt)||!Object.values(c.households).some(h=>h.partners.includes(former)&&relevant(s,h,former).includes(aid)))return false;
-    const e=events.get(r.receipt);if(!e||e.day!==r.day||e.actor!==aid||e.former!==former||e.site!==r.site||e.source!==r.source||e.sourceId!==r.id||e.sourceDay!==r.sourceDay||e.public!==false||JSON.stringify(e.audience)!==JSON.stringify([aid]))return false;seen.add(r.receipt);
+    const e=events.get(r.receipt);
+    if(e){if(e.day!==r.day||e.actor!==aid||e.former!==former||e.site!==r.site||e.source!==r.source||e.sourceId!==r.id||e.sourceDay!==r.sourceDay||e.public!==false||JSON.stringify(e.audience)!==JSON.stringify([aid]))return false;retainedSeen.add(r.receipt);}
+    else {if(!archivedEvent(s,'family-death-notice',r.day,r.receipt))return false;archivedNotices++;}
+    seen.add(r.receipt);
     if(r.source==='local-estate'){const x=estate(s,former);if(r.id!==former||r.sourceDay!==x.createdAt||r.site!==x.site)return false;}
-    else if(r.source==='local-clan-notice'){if(!clanEvidence(s,r.id,former,r.sourceDay,r.site))return false;}
+    else if(r.source==='local-clan-notice'){if(!clanEvidence(s,r.id,former,r.sourceDay,r.site))return false;if(!s.events.some(e=>e.kind==='clan-vacancy-known'&&e.public===true&&e.former===former&&e.institution===r.id&&e.site===r.site&&e.day===r.sourceDay))archivedSources.add(JSON.stringify([r.id,former,r.sourceDay,r.site]));}
     else if(r.source==='delivered-political-report'){const x=s.geopolitics?.reports?.[r.id];if(!x||!reportEvidence(s,x,former,aid)||x.deliveredAt!==r.sourceDay||s.logistics.jobs[x.job].destination!==r.site)return false;}
     else return false;
    }
   }
-  if(events.size!==seen.size)return false;
+  if(events.size!==retainedSeen.size||archivedNotices!==(s.archive?.kinds?.['family-death-notice']??0)||archivedSources.size>(s.archive?.kinds?.['clan-vacancy-known']??0))return false;
   return Object.values(c.households).every(h=>h.status!=='bereaved'||historical(s,h.departed)||h.partners.some(aid=>aid!==h.departed&&z[h.departed]?.[aid]?.day===h.separatedAt));
  }catch{return false;}
 }
