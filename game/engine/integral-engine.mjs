@@ -293,6 +293,10 @@ function check(st){
  if(featureSeen!==livelihoodEnabled(st.world)&&st.journal.length)throw Error('Livelihood activation missing or unrecorded.');
  if(st.journal.length&&st.journal.at(-1).stateHash!==st.stateHash)throw Error('Final state mismatch.');
 }
+/** Exact existing genesis background day path. This is not player progression.
+ * Runner checkpoints are passive world experiments, never campaign saves. */
+export function advanceAutonomousPrologue(w,days){return advanceWorld(w,days,{onDay:s=>{if(integratedState(s))tickSocialContinuity(s);tickSociety(s,1,{deferLocality:true});tickProgression(s);tickEnterprise(s);tickTechnique(s);tickIntegrated(s)}});}
+export function validatePassiveWorld(w){return integratedState(w)&&wideLedgerEnabled(w)&&w.wideLedger.adoptedRevision===0&&validState({version:4,revision:0,prologueYears:0,world:w,journal:[],pending:{p:null,q:null},outcomes:{p:[],q:[]}});}
 export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prologueYears=16,genre,ruleset='v6',wideLedger=false}={}){
  if(!['v6','integrated','dynasty','integrated-livelihood-v1','dynasty-livelihood-v1','integrated-civic-v1','dynasty-livelihood-civic-v1'].includes(ruleset))throw Error('Unknown ruleset');
  if(typeof wideLedger!=='boolean')throw TypeError('Explicit wideLedger must be boolean.');
@@ -308,7 +312,7 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
  else{
   if(!integer(prologueYears,0,100))throw TypeError('Invalid prologue');
   const w=world?clone(world):createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(w);initSociety(w);initProgression(w);initEnterprise(w);initTechnique(w);initGathering(w);initGenre(w,genre??w.genreProfile?.id);if(ruleset!=='v6')initIntegrated(w);if(['dynasty','dynasty-livelihood-v1','dynasty-livelihood-civic-v1'].includes(ruleset))initControlSlots(w,0);if(['integrated-livelihood-v1','dynasty-livelihood-v1','dynasty-livelihood-civic-v1'].includes(ruleset))initLivelihoodPolicy(w);if(['integrated-civic-v1','dynasty-livelihood-civic-v1'].includes(ruleset))initCivicPolicy(w);if(wideLedger&&!wideLedgerEnabled(w))adoptWideLedger(w,0);
-  if(prologueYears)advanceWorld(w,365*prologueYears,{onDay:s=>{if(integratedState(s))tickSocialContinuity(s);tickSociety(s,1,{deferLocality:true});tickProgression(s);tickEnterprise(s);tickTechnique(s);tickIntegrated(s)}});
+  if(prologueYears)advanceAutonomousPrologue(w,365*prologueYears);
   st={version:4,revision:0,prologueYears,world:w,pending:{p:null,q:null},outcomes:{p:[],q:[]},journal:[]};
   st.initialHash=st.stateHash=digest(st);check(st);
  }
