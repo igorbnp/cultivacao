@@ -225,7 +225,7 @@ export async function openStore({path:input,seed,prologueYears,genre,importFrom,
   latest();
  }catch(e){close();throw e;}
  return Object.freeze({
-  castSummary(){return structuredClone(latest().castSummary());},
+  ...(cast||cache.castSummary()!==null?{castSummary(){return structuredClone(latest().castSummary());}}:{}),
   view(actor){return structuredClone(latest().controller(actor).view());},
   preview(actor,action){
    // A future engine preview bug must not seed the next accepted transaction.
