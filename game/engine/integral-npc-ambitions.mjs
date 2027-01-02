@@ -1,3 +1,4 @@
+import {npcRecoveryEnabled,inRecovery,protectedFutureSpan,protectedTaskFits,protectedCertificate,validProtectedCertificate} from './integral-npc-recovery.mjs';
 import {sealTerminalNPCTask} from './integral-snapshot-memory.mjs';
 import {careHomeEligible} from './integral-family-bereavement.mjs';
 import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
@@ -17,17 +18,18 @@ const rec=x=>x&&typeof x==='object'&&!Array.isArray(x),int=(n,min=0,max=Number.M
 const goods=['food','water','materials','essence','coin'],age=(s,a)=>Math.floor((s.day-a.bornAt)/365);
 const relation=(s,a,b)=>s.society.relations[a+':'+b]??0;
 function dailyIndex(s){
- const bySite=new Map(),leaders=new Set(),homes=new Map(),dependents=new Set(),research=new Map(),pendingFamily=new Set();
+ const bySite=new Map(),leaders=new Set(),officers=npcRecoveryEnabled(s)?new Set(Object.values(s.clans?.branches??{}).filter(b=>b.status==='active').map(b=>b.officer)):new Set(),homes=new Map(),dependents=new Set(),research=new Map(),pendingFamily=new Set();
  for(const a of Object.values(s.actors)){if(a.alive&&!a.travel){if(!bySite.has(a.site))bySite.set(a.site,[]);bySite.get(a.site).push(a);}if(a.alive&&age(s,a)<16)for(const id of a.traits.guardians??[])dependents.add(id);if(a.traits.family?.some(k=>s.actors[k]?.alive&&age(s,s.actors[k])<16))dependents.add(a.id);}
  for(const t of Object.values(s.society.institutions))if(t.status==='active')leaders.add(t.leader);
  for(const h of Object.values(s.society.continuity?.households??{}))if(careHomeEligible(s,h))for(const id of h.partners)if(h.status==='active'||!homes.has(id))homes.set(id,h);
  for(const g of Object.values(s.society.continuity?.gestations??{}))if(g.status==='pending')for(const id of g.parents)dependents.add(id);
  for(const r of Object.values(s.technique?.research??{})){if(!research.has(r.owner))research.set(r.owner,[]);research.get(r.owner).push(r);}
  for(const o of Object.values(s.society.continuity?.offers??{}))if(o.status==='pending'){pendingFamily.add(o.from);pendingFamily.add(o.to);}
- return {bySite,leaders,homes,dependents,research,pendingFamily};
+ return {bySite,leaders,officers,homes,dependents,research,pendingFamily};
 }
 const careReady=(s,a)=>a?.alive&&!isControlledActor(s,a.id)&&!a.travel&&age(s,a)>=18&&a.hp>=20&&a.energy>=10;
-const ready=(s,a)=>a?.alive&&!isControlledActor(s,a.id)&&!a.travel&&age(s,a)>=18&&a.hp>=50&&a.energy>=30&&!a.traits.foodMissed&&!a.traits.waterMissed;
+const basicReady=(s,a)=>a?.alive&&!isControlledActor(s,a.id)&&!a.travel&&age(s,a)>=18&&a.hp>=50&&a.energy>=30&&!a.traits.foodMissed&&!a.traits.waterMissed;
+const ready=(s,a)=>basicReady(s,a)&&!inRecovery(s,a);
 const phase=(s,a)=>{let h=s.seed;for(const c of a.id)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h%14};
 function person(s,z,a){return z.people[a.id]??={actor:a.id,orientation:preference(s,a),home:a.site,active:null,mission:null,visited:{},attempted:{},nextReview:s.day,lastOutcome:null,lastJourney:null,lastAid:{}};}
 function candidate(domain,action,pre,target=null){return pre?.ok?{domain,action,pre,target}:null;}
@@ -46,6 +48,7 @@ function fieldCandidate(s,a,p,resource){
  const x={kind:'prospect',resource};return candidate('gather',x,prepareGather(s,a.id,x));
 }
 function journeyCandidate(s,a,p,index,to=null){
+ if(!to&&index.officers.has(a.id))return null;
  if(!to&&(index.leaders.has(a.id)||index.dependents.has(a.id)||index.homes.has(a.id)))return null;
  const r=siteRoutes(s,a.site).filter(r=>r.kind!=='world-gate'&&r.open&&!geopoliticalDepartureBlocked(s,{route:r.macroRouteId??r,fromRegion:a.region,mode:'travel'})&&r.days<=3&&(!to||r.toSite===to)).sort((x,y)=>(p.visited[x.toSite]??-1000000)-(p.visited[y.toSite]??-1000000)||x.days-y.days||x.toSite.localeCompare(y.toSite))[0];if(!r)return null;
  return candidate('journey',{kind:'travel',to:r.toSite},{ok:true,duration:r.days,route:r},null);
@@ -89,24 +92,25 @@ function essentialCareCandidate(s,a,index,api){
  return null;
 }
 function choose(s,a,p,blocked,api,index){
+ const allow=c=>c&&protectedTaskFits(s,a,c)&&(!c.target||protectedTaskFits(s,s.actors[c.target],c))?c:null;
  // Survival is a hard constraint, not merely an additive utility score.
  let c=null,required=0;
  if(p.mission){
   if(a.site===p.mission.destination&&p.mission.phase==='outbound')p.mission.phase='survey';
   if(p.mission.phase==='survey'){
-   if(!p.mission.observed){c=fieldCandidate(s,a,p,p.mission.resource);if(!c)p.mission.observed=true;}
-   if(p.mission.observed){p.mission.phase='return';c=journeyCandidate(s,a,p,index,p.mission.home);}
-  }else if(p.mission.phase==='return')c=journeyCandidate(s,a,p,index,p.mission.home);
+   if(!p.mission.observed){const raw=fieldCandidate(s,a,p,p.mission.resource);c=allow(raw);if(!raw)p.mission.observed=true;}
+   if(p.mission.observed){p.mission.phase='return';c=allow(journeyCandidate(s,a,p,index,p.mission.home));}
+  }else if(p.mission.phase==='return')c=allow(journeyCandidate(s,a,p,index,p.mission.home));
   if(c)required=c.pre.duration+3;
  }
- if(!c&&!p.mission&&p.orientation==='explore'&&s.day-(p.lastJourney??-1000)>=45){c=journeyCandidate(s,a,p,index);if(c)required=2*c.pre.duration+7;}
- if(!c&&!p.mission&&p.orientation==='family')c=localFamily(s,a,p,blocked,api,index);
+ if(!c&&!p.mission&&p.orientation==='explore'&&s.day-(p.lastJourney??-1000)>=45){c=allow(journeyCandidate(s,a,p,index));if(c)required=2*c.pre.duration+7;}
+ if(!c&&!p.mission&&p.orientation==='family')c=allow(localFamily(s,a,p,blocked,api,index));
  if(!c&&!p.mission&&['research','study','explore'].includes(p.orientation)){
-  if(p.orientation==='research')c=researchCandidate(s,a,index);
-  if(!c&&a.inventory.materials>=1){const skill=['cultivation','craft','combat'].find(k=>(a.skills[k]??0)<2);if(skill){const x={kind:'study',skill};c=candidate('society',x,api.prepare(s,a.id,x));}}
-  if(!c&&a.inventory.materials<8)c=fieldCandidate(s,a,p,'materials');
-  if(!c&&a.inventory.essence<4)c=fieldCandidate(s,a,p,'essence');
-  if(!c&&a.rank<8&&a.inventory.essence>=1){const x={kind:'cultivate',discipline:'spirit',days:7};c=candidate('society',x,api.prepare(s,a.id,x));}
+  if(p.orientation==='research')c=allow(researchCandidate(s,a,index));
+  if(!c&&a.inventory.materials>=1){const skill=['cultivation','craft','combat'].find(k=>(a.skills[k]??0)<2);if(skill){const x={kind:'study',skill};c=allow(candidate('society',x,api.prepare(s,a.id,x)));}}
+  if(!c&&a.inventory.materials<8)c=allow(fieldCandidate(s,a,p,'materials'));
+  if(!c&&a.inventory.essence<4)c=allow(fieldCandidate(s,a,p,'essence'));
+  if(!c&&a.rank<8&&a.inventory.essence>=1){const x={kind:'cultivate',discipline:'spirit',days:7};c=allow(candidate('society',x,api.prepare(s,a.id,x)));}
  }
  if(!c)return null;if(c.domain==='procure')return c;
  // Travelling actors cannot buy or receive local rations en route. Stationary
@@ -115,7 +119,7 @@ function choose(s,a,p,blocked,api,index){
  if(!hasRations(a,required)){
   const food=Math.max(0,required+2-a.inventory.food),water=Math.max(0,required+2-a.inventory.water);if(food>1000||water>1000)return null;
   const x={kind:'basket',food,water};
-  const pre=api.prepare(s,a.id,x);return pre.ok?candidate('procure',x,{...pre,duration:1}):null;
+  const pre=api.prepare(s,a.id,x);return pre.ok?allow(candidate('procure',x,{...pre,duration:1})):null;
  }
  return c;
 }
@@ -126,7 +130,7 @@ function complete(s,z,p,t,blocked,api){
  if(t.domain==='journey'){
   if(a.travel){t.dueDay=a.travel.arrivesAt;return;}
   if(a.site!==x.to){interrupt(z,p,t,s,'journey did not arrive');return;}
- }else if(!(t.essentialCare?careReady(s,a):ready(s,a))||a.site!==t.site||blocked.has(a.id)){interrupt(z,p,t,s,'health, food, location or duty changed');return;}
+ }else if(!(t.essentialCare?careReady(s,a):basicReady(s,a))||a.site!==t.site||blocked.has(a.id)){interrupt(z,p,t,s,'health, food, location or duty changed');return;}
  if(s.day<t.dueDay)return;
  let result;
  switch(t.domain){
@@ -134,15 +138,16 @@ function complete(s,z,p,t,blocked,api){
   case 'gather':{const g=completeGather(s,a.id,x,{startDay:t.startDay,duration:t.duration,site:t.site,requestId:t.id});result=g.ok?{ok:true,result:g}:g;if(x.kind==='prospect')p.attempted[t.site+'|'+x.resource]=s.day;if(p.mission?.phase==='survey'&&(x.kind==='gather'||x.kind==='prospect'&&!g.found))p.mission.observed=true;break;}
   case 'technique':result=completeTechnique(s,a.id,x,{startDay:t.startDay,duration:t.duration});break;
   case 'procure':result=api.purchase(s,a.id,x);break;
-  case 'society':if(t.target&&(!ready(s,s.actors[t.target])||!sameSite(s,a,s.actors[t.target])||blocked.has(t.target))){interrupt(z,p,t,s,'other person unavailable');return;}result=api.complete(s,a.id,x,{startDay:t.startDay,duration:t.duration,requestId:t.id});break;
-  case 'social':if(t.target&&(!ready(s,s.actors[t.target])||!sameSite(s,a,s.actors[t.target])||blocked.has(t.target))){interrupt(z,p,t,s,'other person unavailable');return;}result=completeSocialContinuity(s,a.id,x,{startDay:t.startDay,duration:t.duration,requestId:t.id});break;
-  case 'aid':{const b=s.actors[t.target],k=x.resource,n=x.amount;if(!ready(s,b)||!sameSite(s,a,b)||blocked.has(b.id)||b.traits.hostile||relation(s,b.id,a.id)<-5||a.inventory[k]<n+8||b.inventory[k]>=3){interrupt(z,p,t,s,'need, consent or surplus changed');return;}a.inventory[k]-=n;b.inventory[k]+=n;if(!observePersonalAid(s,a,b,k,n,t.id))throw Error('NPC aid witness mismatch');p.lastAid[b.id]=s.day;result={ok:true,result:{type:'personal-aid',target:b.id,resource:k,amount:n}};break;}
+  case 'society':if(t.target&&(!basicReady(s,s.actors[t.target])||!sameSite(s,a,s.actors[t.target])||blocked.has(t.target))){interrupt(z,p,t,s,'other person unavailable');return;}result=api.complete(s,a.id,x,{startDay:t.startDay,duration:t.duration,requestId:t.id});break;
+  case 'social':if(t.target&&(!basicReady(s,s.actors[t.target])||!sameSite(s,a,s.actors[t.target])||blocked.has(t.target))){interrupt(z,p,t,s,'other person unavailable');return;}result=completeSocialContinuity(s,a.id,x,{startDay:t.startDay,duration:t.duration,requestId:t.id});break;
+  case 'aid':{const b=s.actors[t.target],k=x.resource,n=x.amount;if(!basicReady(s,b)||!sameSite(s,a,b)||blocked.has(b.id)||b.traits.hostile||relation(s,b.id,a.id)<-5||a.inventory[k]<n+8||b.inventory[k]>=3){interrupt(z,p,t,s,'need, consent or surplus changed');return;}a.inventory[k]-=n;b.inventory[k]+=n;if(!observePersonalAid(s,a,b,k,n,t.id))throw Error('NPC aid witness mismatch');p.lastAid[b.id]=s.day;result={ok:true,result:{type:'personal-aid',target:b.id,resource:k,amount:n}};break;}
  }
  if(!result?.ok||['interrupted','society-interrupted'].includes(result.result?.type)){interrupt(z,p,t,s,result?.reason??result?.result?.reason??'preflight changed');return;}
  t.status='completed';t.endedAt=s.day;t.result=structuredClone(result.result);p.active=null;p.lastOutcome={task:t.id,kind:x.kind,day:s.day,status:t.status};p.nextReview=s.day+(p.mission||t.domain==='procure'?1:7);z.metrics.completed++;sealTerminalNPCTask(t);
 }
 function begin(s,z,p,a,c){
  const id=z.prefix+(++z.sequence),t={id,actor:a.id,domain:c.domain,action:structuredClone(c.action),target:c.target,site:a.site,startDay:s.day,duration:c.pre.duration,dueDay:s.day+c.pre.duration,status:'active',endedAt:null,result:null,...(c.essentialCare?{essentialCare:true}:{})};
+ const certificate=protectedCertificate(s,a,c);if(certificate.length)t.protectedWindow=certificate;
  if(c.domain==='journey'){
   const r=c.pre.route;t.route={id:r.id,kind:r.kind,fromSite:r.fromSite,toSite:r.toSite,days:r.days};if(!p.mission)p.mission={home:a.site,destination:r.toSite,phase:'outbound',resource:'materials',observed:false};
   a.travel={routeId:r.id,kind:r.kind,from:r.from,to:r.to,fromSite:r.fromSite,toSite:r.toSite,departedAt:s.day,arrivesAt:t.dueDay};
@@ -158,12 +163,12 @@ export function tickNPCambitions(s,occupied,api,futureNPCs){
  for(const p of Object.values(z.people))if(p.active){const t=z.tasks[p.active];complete(s,z,p,t,occupied,api);spent.add(t.actor);if(t.target)spent.add(t.target);}
  const localActors=Object.values(s.actors),index=dailyIndex(s),appointments=futureNPCs??scheduledAdmissionIndex(s);
  for(const a of localActors){
-  if(spent.has(a.id)||reserved.has(a.id)||a.traits.clanDutyDay===s.day||!careReady(s,a))continue;
-  const care=essentialCareCandidate(s,a,index,api);if(care&&!overlapsSchedule(appointments,[a.id],s.day+1,s.day+care.pre.duration)){const p=person(s,z,a);if(!p.active){begin(s,z,p,a,care);spent.add(a.id);reserved.add(a.id);continue;}}
+  if(spent.has(a.id)||reserved.has(a.id)||a.traits.clanDutyDay===s.day&&!protectedFutureSpan(s,a)||!careReady(s,a))continue;
+  const care=essentialCareCandidate(s,a,index,api);if(care&&protectedTaskFits(s,a,care)&&(!care.target||protectedTaskFits(s,s.actors[care.target],care))&&!overlapsSchedule(appointments,[a.id],s.day+1,s.day+care.pre.duration)){const p=person(s,z,a);if(!p.active){begin(s,z,p,a,care);spent.add(a.id);reserved.add(a.id);continue;}}
   if(!ready(s,a))continue;
-  const p=z.people[a.id];if(p?.active||p&&s.day<p.nextReview||!p&&s.day%14!==phase(s,a))continue;
+  const p=z.people[a.id];if(p?.active||p&&s.day<p.nextReview||!p&&s.day%14!==phase(s,a)&&!protectedFutureSpan(s,a))continue;
   const q=p??person(s,z,a),block={has:id=>spent.has(id)||reserved.has(id)};const c=choose(s,a,q,block,api,index);
-  if(!c){q.nextReview=s.day+7;continue;}
+  if(!c){q.nextReview=s.day+(protectedFutureSpan(s,a)?1:7);continue;}
   if(c.target&&(block.has(c.target)||isControlledActor(s,c.target))||overlapsSchedule(appointments,[a.id,c.target],s.day+1,s.day+c.pre.duration))continue;begin(s,z,q,a,c);spent.add(a.id);reserved.add(a.id);if(c.target){spent.add(c.target);reserved.add(c.target);}
  }
  return spent;
@@ -245,7 +250,7 @@ export function validateNPCambitions(s){
    if(p.lastOutcome&&(!z.tasks[p.lastOutcome.task]||z.tasks[p.lastOutcome.task].actor!==aid||z.tasks[p.lastOutcome.task].status!==p.lastOutcome.status||z.tasks[p.lastOutcome.task].endedAt!==p.lastOutcome.day))return false;
   }
   for(const [id,t]of Object.entries(z.tasks)){
-   if(!exact(t,['id','actor','domain','action','target','site','startDay','duration','dueDay','status','endedAt','result',...(t.domain==='journey'?['route']:[]),...(t.essentialCare===undefined?[]:['essentialCare'])])||id!==t.id||!id.startsWith(z.prefix)||!int(Number(id.slice(z.prefix.length)),1,z.sequence)||!z.people[t.actor]||!s.actors[t.actor]||!s.locality.sites[t.site]||!int(t.startDay,z.adoptedAt,s.day)||!int(t.duration,1,365)||!int(t.dueDay,t.startDay+t.duration)||!['active','completed','interrupted'].includes(t.status))return false;count.started++;
+   if(!exact(t,['id','actor','domain','action','target','site','startDay','duration','dueDay','status','endedAt','result',...(t.domain==='journey'?['route']:[]),...(t.essentialCare===undefined?[]:['essentialCare']),...(t.protectedWindow===undefined?[]:['protectedWindow'])])||!validProtectedCertificate(s,t)||id!==t.id||!id.startsWith(z.prefix)||!int(Number(id.slice(z.prefix.length)),1,z.sequence)||!z.people[t.actor]||!s.actors[t.actor]||!s.locality.sites[t.site]||!int(t.startDay,z.adoptedAt,s.day)||!int(t.duration,1,365)||!int(t.dueDay,t.startDay+t.duration)||!['active','completed','interrupted'].includes(t.status))return false;count.started++;
    if(t.essentialCare!==undefined&&(t.essentialCare!==true||!(t.domain==='procure'||t.domain==='social'&&t.action.kind==='household-contribute')))return false;
    if(t.target!==null&&(!s.actors[t.target]||t.target===t.actor))return false;
    const ordinal=Number(id.slice(z.prefix.length));if(id!==z.prefix+ordinal)return false;

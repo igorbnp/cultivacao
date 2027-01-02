@@ -1,3 +1,4 @@
+import {npcRecoveryEnabled,inRecovery,recoverEnergy,clearRecoveryIfRested,protectedFutureSpan} from './integral-npc-recovery.mjs';
 import {civicMeritDecisionPeople} from './integral-civic.mjs';
 import {geoDecisionPeople} from './integral-geopolitics.mjs';
 import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
@@ -464,7 +465,15 @@ function npcChoices(s,occupied){
  for(const a of Object.values(s.actors)){
   if(!a.alive||isControlledActor(s,a.id)||s.clans&&a.traits.clanDutyDay===s.day||a.travel||occupied.has(a.id)||a.traits.clanDutyDay===s.day||admissionBusy.has(a.id)||age(s,a)<12)continue;
   const site=siteFor(s,a);if(!site)continue;
-  if(a.energy<20){if(!a.traits.foodMissed&&!a.traits.waterMissed)a.energy=Math.min(a.maxEnergy,a.energy+2);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
+  if(npcRecoveryEnabled(s)){
+   clearRecoveryIfRested(s,a);
+   if(a.traits.npcRecoveryDay===s.day)continue;
+   if(inRecovery(s,a)&&!a.traits.foodMissed&&!a.traits.waterMissed){recoverEnergy(s,a);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
+   // Unfed people do not recover energy from an empty ration. If they still
+   // have energy, a lawful paid job may fund future needs.
+   if(a.energy<1)continue;
+  }else if(a.energy<20){if(!a.traits.foodMissed&&!a.traits.waterMissed)a.energy=Math.min(a.maxEnergy,a.energy+2);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
+
   if(a.inventory.food>=3&&a.inventory.water>=3&&a.inventory.coin>=10&&s.day%7!==0)continue;
   const declared=a.traits.profession,primary=offerFor(s,a,declared),hasAmbition=ambitions&&s.society.npcAmbitions.people[a.id]&&!leaders.has(a.id),secondary=!primary&&hasAmbition?['artisan','farmer','gatherer','worker'].map(k=>offerFor(s,a,k)).filter(Boolean).sort((u,v)=>v.daily.coin-u.daily.coin)[0]:null,offer=primary??secondary??(['mentor','governor','teacher'].includes(declared)?null:offerFor(s,a,'gatherer'));
   if(!offer)continue;const d=offer.daily;
@@ -486,7 +495,7 @@ export function tickSociety(s,days=1,{deferLocality=false,protectedNPCs=[],futur
   for(const k of t.members){const a=s.actors[k];if(a&&!a.alive&&a.faction===t.id){a.formerFaction=t.id;a.faction=null;}}
   t.members=t.members.filter(k=>alive(s,k)||k===t.leader&&macroVacant(s,t));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
   if(s.day-t.lastMaintenance>=30){if(t.kind==='polity'&&!pendingCustody)pendingCustody=new Set(Object.values(s.society.cargo).map(c=>cargoKey(c.institution,c.from,c.to,c.resource)));monthly(s,t,pendingCustody);if(t.kind==='polity')macroChanged=true;}}
- for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);if(s.regional){for(const id of [...clanDecisionPeople(s),...regionalDecisionPeople(s),...geoDecisionPeople(s),...civicMeritDecisionPeople(s)])occupied.add(id);if(s.clans)for(const a of Object.values(s.actors))if(a.traits.clanDutyDay===s.day)occupied.add(a.id);}for(const id of protectedNPCs)occupied.add(id);if(npcAmbitionsEnabled(s)){for(const id of admissionOccupiedPeople(s,s.day))occupied.add(id);for(const p of Object.values(s.civic?.petitions??{})){const o=s.actors[p.official],a=s.actors[p.applicant];if(p.status==='offered'&&o?.alive&&a?.alive&&!o.travel&&!a.travel&&o.site===a.site&&!npcAmbitionBusy(s,o.id))occupied.add(o.id);}npcChoices(s,tickNPCambitions(s,occupied,{prepare:prepareSociety,complete:completeSociety,purchase:settleNPCpurchase},futureNPCs));}else npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
+ for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);if(s.regional){for(const id of [...clanDecisionPeople(s),...regionalDecisionPeople(s),...geoDecisionPeople(s),...civicMeritDecisionPeople(s)])occupied.add(id);if(s.clans)for(const a of Object.values(s.actors))if(a.traits.clanDutyDay===s.day&&!protectedFutureSpan(s,a))occupied.add(a.id);}for(const id of protectedNPCs)occupied.add(id);if(npcAmbitionsEnabled(s)){for(const id of admissionOccupiedPeople(s,s.day))occupied.add(id);for(const p of Object.values(s.civic?.petitions??{})){const o=s.actors[p.official],a=s.actors[p.applicant];if(p.status==='offered'&&o?.alive&&a?.alive&&!o.travel&&!a.travel&&o.site===a.site&&!npcAmbitionBusy(s,o.id))occupied.add(o.id);}npcChoices(s,tickNPCambitions(s,occupied,{prepare:prepareSociety,complete:completeSociety,purchase:settleNPCpurchase},futureNPCs));}else npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
  s.society.metrics.named=Object.keys(s.actors).length;return s;
 }
 export function householdTransfers(s,aid,fromDay=s.day,toDay=s.day){return s.events.filter(e=>e.kind==='family-ration'&&e.day>=fromDay&&e.day<=toDay&&(e.from===aid||e.to===aid)).map(e=>({day:e.day,from:e.from,to:e.to,resource:e.resource,amount:e.amount}));}
