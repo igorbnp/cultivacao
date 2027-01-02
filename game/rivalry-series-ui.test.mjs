@@ -13,3 +13,15 @@ test('actual Portuguese SQLite terminal: two independent choices, durable unreso
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 test('model/plan cannot infer foreign series or pre-authorize multiple rounds',()=>{const v={world:{actor:{id:'p'},actors:[]},rivalrySeries:[{id:'s1',from:'p',to:'q',status:'offered'},{id:'foreign',from:'x',to:'y',status:'offered'}]};assert.equal(parseIntent('escolher rodada 1 da série foreign com foco',v).mode,'clarify');const x=parseIntent('escolher rodada 1 da série s1 com foco',v).action;assert.equal(referencesVisible(x,v),true);assert.equal(referencesVisible({...x,offer:'foreign'},v),false);assert.equal(isPlanSafeStep(x),false);});
+
+test('actual optional rival mode: explicit opt-in and own refusal without grounds; unchanged ordinary save and no injury',{skip:process.platform==='win32'||Number(process.versions.node.split('.')[0])<24,timeout:180000},async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'series-rival-ui-')),db=path.join(dir,'rpg.sqlite'),raw=path.join(dir,'origin.json');
+ try{const g=fixture();fs.writeFileSync(raw,g.saveJSON(),{mode:0o600});
+  const opened=play(db,['propor série a q em corpo por 6 rodadas','SIM',':ator q','viver por 1 dia','SIM',':sair'],['--new','--import-from',raw,'--rivalry-series','--modo','dupla']);assert.equal(opened.status,0,opened.stderr);
+  let s=await openStore({path:db,resumeOnly:true});const before=s.view('p'),q0=s.view('q');assert.equal(before.day,1);assert.equal(before.rivalrySeries[0].status,'offered');s.close();
+  const noConsent=play(db,['escolher rodada 1 da série series-1 com foco','SIM',':sair'],['--resume','--modo','rival']);assert.equal(noConsent.status,0,noConsent.stderr);assert.match(noConsent.stdout,/--rivalry-series explícito/);
+  s=await openStore({path:db,resumeOnly:true});assert.deepEqual(s.view('p'),before);assert.deepEqual(s.view('q'),q0);s.close();
+  const explicit=play(db,['escolher rodada 1 da série series-1 com foco','SIM','ver séries de rivalidade',':sair'],['--resume','--modo','rival','--rivalry-series']);assert.equal(explicit.status,0,explicit.stderr);assert.match(explicit.stdout,/Séries: autorização explícita/);assert.match(explicit.stdout,/Série encerrada por retirada/);
+  s=await openStore({path:db,resumeOnly:true});const p=s.view('p'),q=s.view('q');assert.equal(p.day,2);assert.equal(q.rivalrySeries[0].status,'withdrawn');assert.equal(q.rivalrySeries[0].rounds.length,0);assert.deepEqual(p.rivalrySeries,q.rivalrySeries);assert.equal(p.world.actor.hp,before.world.actor.hp);assert.equal(q.world.actor.hp,q0.world.actor.hp);assert.equal(s.actorHistory('q').decisions.at(-1).action.kind,'withdraw-rivalry-series');s.close();
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

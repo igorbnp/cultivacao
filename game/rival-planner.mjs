@@ -4,6 +4,7 @@
  * deadline, hidden NPC stats, model prose or other protagonist state is needed.
  * This is a planner, not authority: every action still goes through the game.
  */
+import {strongClanLeader,strongClanAllows,rankStrongClanCandidates} from "./strong-clan-rival.mjs";
 const VERSION=1, MAX_SITES=256, MAX_RECORDS=48, MAX_COOLDOWNS=96;
 const R=['food','water','coin','materials','essence'];
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -22,7 +23,7 @@ const rankReq=rank=>90*3**rank;
 const ration=a=>Math.min(num(a.inventory?.food),num(a.inventory?.water));
 const localSite=v=>v.world.site?.id??null;
 const ownActor=v=>v?.world?.actor;
-const actionKey=x=>[x.kind,x.target??x.mentor??x.institution??x.application??x.offer??x.seat??x.workshop??x.to??x.method??x.skill??x.profession??x.role??x.resource??x.discipline??''].join('|');
+const actionKey=x=>[x.kind,x.target??x.mentor??x.institution??x.application??x.offer??x.seat??x.workshop??x.to??x.method??x.skill??x.profession??x.role??x.branch??x.gate??x.incident??x.audience??x.mission??x.endorsement??x.petition??x.resident??x.resource??x.discipline??''].join('|');
 function requireProjection(view){const a=ownActor(view);if(!a||!id(a.id)||!int(view.day)||!int(view.revision)||!rec(a.inventory)||!R.every(k=>int(a.inventory[k]))||!rec(a.skills)||!int(a.rank,0,8)||!int(a.hp)||!int(a.energy))throw TypeError('Invalid individual game projection.');return a;}
 export function newRivalMemory(actor='q'){
  if(!id(actor))throw TypeError('Invalid protagonist.');
@@ -139,6 +140,7 @@ function safeDuration(view,action,pre){
  const a=ownActor(view),d=pre.duration;
  if(!int(d,1,36500))return false;
  if(paidKinds.has(action.kind))return d<=a.energy;
+ if(action.kind==='clan-mission-provision'&&strongClanLeader(view))return ['food','water'].every(k=>a.inventory[k]+num(pre.quote?.provided?.[k])>=d);
  if(action.kind==='sect-recovery')return d<=7&&pre.sect===a.faction&&pre.estimated?.ok===true&&['food','water'].every(k=>int(pre.estimated.shortage?.[k],0,d)&&a.inventory[k]+pre.estimated.shortage[k]>=d);
  if(action.kind==='respond-rivalry'&&action.stance==='withdraw')return d===1&&a.hp-3*(Math.max(0,1-a.inventory.food)+Math.max(0,1-a.inventory.water))>12;
  if(action.kind==='draw-water')return a.inventory.food>=1&&a.inventory.water+num(action.amount)>=1;
@@ -166,13 +168,14 @@ function nextExam(v){const aid=ownActor(v).id;return sorted(list(v.admissions?.a
 function knownContact(v,k){return id(k)&&Object.hasOwn(v.society?.contacts??{},k);}
 function anchor(person,aid){return person&&id(person.id)&&person.id!==aid;}
 export function rankRivalCandidates(view,{memory=null}={}){
- const a=requireProjection(view),m=observed(view,memory),p=profile(view),age=num(view.world.age),day=view.day,inv=a.inventory,site=localSite(view);
+ const a=requireProjection(view),m=observed(view,memory),p=profile(view),strong=strongClanLeader(view),age=num(view.world.age),day=view.day,inv=a.inventory,site=localSite(view);
  if(!a.alive||!view.needsDecision||!site||a.travel)return {memory:m,profile:p.id,goal:'indisponível',candidates:[]};
  const candidates=[],seen=new Set(),exam=nextExam(view),horizon=exam?exam.examDay-day:36500,examReserve=exam&&horizon>0&&horizon<=30?Math.max(1,num(exam.examDuration))+1:0;
  function add(action,score,goal,reason,{ignoreCooldown=false}={}){
   if(!rec(action)||typeof action.kind!=='string'||action.days!==undefined&&!int(action.days,1,36500))return;
   const key=JSON.stringify(action);
-  if(seen.has(key)||(!ignoreCooldown&&m.cooldowns[actionKey(action)]?.until>day))return;
+  if(!ignoreCooldown&&m.cooldowns[actionKey(action)]?.until>day)return;
+  if(seen.has(key)){if(strong){const prior=candidates.find(c=>JSON.stringify(c.action)===key);if(prior&&score>prior.score)Object.assign(prior,{score,goal,reason});}return;}
   seen.add(key);candidates.push({action,score,goal,reason});
  }
  const buy=(desired,score,goal,reason,reserveCoin=0)=>{const x=marketBasket(view,desired,reserveCoin);if(x)add(x,score,goal,reason);};
@@ -186,7 +189,7 @@ export function rankRivalCandidates(view,{memory=null}={}){
   return {memory:m,profile:p.id,goal:'infância',candidates:sorted(candidates,(x,y)=>y.score-x.score||cmp(JSON.stringify(x.action),JSON.stringify(y.action)))};
  }
  if(exam){
-  if(horizon===0)add({kind:exam.role==='examiner'?'examine-recruit':'take-exam',application:exam.id},1500,'admissão','Comparecer no dia efetivamente reservado.',{ignoreCooldown:true});
+  if(horizon===0)add({kind:exam.role==='examiner'?'examine-recruit':'take-exam',application:exam.id},strong?2500:1500,'admissão','Comparecer no dia efetivamente reservado.',{ignoreCooldown:true});
   else if(horizon<=30&&(ration(a)<examReserve||exam.role==='candidate'&&inv.materials<1)){const target=Math.max(examReserve+1,ration(a));buy({food:target,water:target,...(exam.role==='candidate'?{materials:1}:{})},1120,'admissão','Reservar provisões e material uma vez; não recomprar diariamente uma refeição já consumida.');}
  }
  for(const r of list(view.admissions?.seats).filter(r=>r.actor===a.id&&r.status==='reserved'&&r.expires>day)){
@@ -378,8 +381,9 @@ export function rankRivalCandidates(view,{memory=null}={}){
  // Waiting is legitimate for a real scheduled obligation, never an
  // unconditional substitute for unimplemented plans.
  if(exam&&horizon>0&&ration(a)>0)add({kind:'live',days:Math.min(horizon,ration(a),30)},200,'aguardar exame','Esperar somente por compromisso agendado de fato.');
- const ordered=sorted(candidates,(x,y)=>y.score-x.score||cmp(JSON.stringify(x.action),JSON.stringify(y.action)));
- return {memory:m,profile:p.id,goal:ordered[0]?.goal??'sem decisão viável',candidates:ordered};
+ if(strong)for(const c of rankStrongClanCandidates(view,m))add(c.action,c.score,c.goal,c.reason);
+ const ordered=sorted(strong?candidates.filter(c=>strongClanAllows(view,c.action)):candidates,(x,y)=>y.score-x.score||cmp(JSON.stringify(x.action),JSON.stringify(y.action)));
+ return {memory:m,profile:strong?'strong-clan':p.id,goal:ordered[0]?.goal??'sem decisão viável',candidates:ordered};
 }
 /**
  * Emergency actions are considered only when no safe ordinary plan was

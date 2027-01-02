@@ -141,3 +141,81 @@ longo prazo, variedade narrativa por IA ou equilíbrio universal. Os dois
 gêneros têm provas delimitadas, não uma garantia de resultados ou cultura
 equivalente. A política é um passo de integração, não uma campanha
 completa nem um mestre perfeito.
+
+
+## Política de líderes de grandes clãs (mesmo modo rival)
+
+`--modo rival` escolhe a camada estratégica quando a própria projeção
+comprova um líder de estágio 4 ou superior e dois ou mais pavilhões visíveis.
+Não depende do nome do personagem, origem preparada ou identidade de um
+oponente. Mortal, discípulo ou sucessor sem essa condição continuam com a
+política anterior. Cada ação ainda percorre a mesma prévia, confirmação pela
+autoridade do motor e recibo canônico. O histórico consultado é apenas o do
+ator; nenhuma duração de compromisso ou plano do jogador entra no cálculo.
+
+Prioridades situacionais:
+
+- Sustento próprio e deveres registrados; missão somente por necessidade
+  material observada na sede, prova de atividade posterior e encerramento
+  explícito. Financia pavilhão com custódia própria; não saca tesouro para si.
+- Continuidade institucional: oficial local conhecido antes de expedição;
+  designação de sucessor sujeita à resposta da pessoa e ao conselho. Não muda
+  controle do jogador, não aceita sucessão pessoal automaticamente.
+- Portal levantado fisicamente, autorização separada, credencial de origem
+  verificável, calendário, ração calculada para ausência e eventual retorno.
+  Sem garantia de regresso: a política não atravessa outro portal sem credencial
+  aceita nem presume governo estrangeiro; pode permanecer em outro mundo.
+- Serviço cívico em dias distintos, relações locais, endossos independentes
+  e petição sob autoridade do conselho; cumpre obrigações de auxílio ou
+  orçamento realmente registrado, no sítio correspondente. Não compra
+  consentimento nem converte mandato em soberania.
+- Audiência e resposta local a ocorrência conhecida, com licença, provisões
+  e termos reais. Respeita inspeção, faz propostas ou aceita/recusa; não
+  presume consentimento, não fecha uma fronteira por conta do clã.
+- Obrigações domésticas e continuidade; não abandona dependentes para uma
+  travessia e não cria uma parceria por decreto. Estudo de ecologia segundo
+  o gênero e trabalhos locais curtos entre decisões.
+
+Postura inicial diplomática: não propõe duelo hostil nem assume rivalidade
+com pessoa desconhecida. Para oferta hostil comum adota retirada própria;
+nenhuma declaração de guerra ou óbito é forçada. A resposta opcional a séries ficcionais exige evidências e consentimento
+independente, não um nome-alvo.
+
+Prova focada `node --test game/strong-clan-rival.test.mjs`: cenário preparado
+reduzido (128 nomeados mais 2 milhões de afiliados agregados por clã), partida
+real de terminal até dia 9, segundo líder realmente delega sede, levanta portal,
+presta dois serviços materiais em dias distintos, oferece designação (NPC
+decide) e observa ciclo próprio; primeiro jogador não vê planos ou recibos
+privados. Retomada SQLite reproduz a decisão estratégica. Em mundos iguais,
+com o primeiro jogador comprometido por 1 ou 90 dias, a decisão inicial do
+segundo é idêntica. Cenário separado redistribui estoques existentes: missão
+local emitida, financiamento efetivo do pavilhão e prova de cumprimento
+seguidos de encerramento, até dia 3. Controles sintéticos verificam autoridade,
+custódia, consentimento e ausência de credencial. Não prova audiência
+completa, guerra, regresso, longevidade, escala padrão de 20 mil nomeados ou
+competência universal da política.
+
+
+### Resposta opcional a séries, sem escolher pelo jogador
+
+Com `--modo rival --rivalry-series` explicitamente em cada sessão, o jogador
+pode propor, escolher sua rodada ou retirar-se. O segundo decide somente sobre
+uma série oferecida/ativa que o inclui, sem ler o compromisso do jogador.
+A política não inicia nova série: exige contraparte reconhecida, admissão
+territorial real, enmidade dirigida ou conflito conhecido e ausência de
+promessa vigente/restrição antes de aceitar uma rodada própria. Sem esses
+requisitos, ou em condição física insuficiente, retira-se. Mesmo se ambas
+as decisões forem aceitas, a rodada é do motor; retirada de um participante
+não causa ferimento da rodada. Não se calcula vitória de antemão.
+Sem a opção explícita, o modo rival não aceita nem avança séries.
+O modo dupla/elenco mantém o controle independente manual já existente.
+O modo solo de subsistência não participa.
+
+Verificação focal: uma pequena campanha preparada com admissão estrangeira
+efetivamente registrada, audiência formal proposta e recusada, e convite
+explícito do jogador percorreu a interface SQLite. Uma rodada teve duas
+escolhas diferentes e resultado concreto; o jogador encerrou a série na
+rodada seguinte sem novo dano. Os testes permanentes também verificam a
+recusa de uma oferta sem evidência, bloqueio sem autorização explícita,
+projeções sintéticas de relações/pactos/restrições e prévia recusada/obsoleta.
+Isso não é prova de vitória, morte, hostilidade inevitável ou campanha longa.

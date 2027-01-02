@@ -70,8 +70,16 @@ Retome a partida existente sem repetir a opção de cenário:
 node game/play.mjs --resume --modo dupla --save "$HOME/.local/share/cultivacao/saves/dois-clas.sqlite"
 ```
 
-O modo rival automatiza o segundo protagonista segundo a política existente;
-não é garantia de vitória ou competência estratégica em todas as situações.
+O modo rival automatiza o segundo protagonista. Grandes líderes usam política
+própria de custódia, continuidade, mérito cívico e diplomacia, não duelo
+automático; consulte [RIVAL-PLANNER.md](RIVAL-PLANNER.md). Não é garantia de
+vitória, passagem, autoridade ou competência estratégica universal.
+Séries ficcionais opcionais exigem `--rivalry-series` também em cada retomada
+no modo rival. O jogador confirma a própria proposta e cada rodada; o outro
+pode aceitar uma rodada ou retirar-se segundo condição, conhecimento local,
+admissão e promessas vigentes. A política não cria novos convites hostis.
+O modo solo simples permanece sem séries; dupla ou elenco permitem decidir
+cada participante manualmente.
 Use `--modo elenco` para controle explícito de personagens convidados. A
 opção de tamanho `--scenario-named 128` reduz somente os NPCs individuais
 (128 a 20.000 por clã), mantendo as coortes, útil para teste rápido. A escala
@@ -254,4 +262,4 @@ Os detalhes de integração e limites estão em `CIVIC-CONTRACT.md`.
 
 ### Clãs poderosos e administração territorial
 
-O cenário qualificado de rivalidade tem clãs estabelecidos com dois milhões de afiliados anônimos e 10.240 pessoas nomeadas por clã, 32 pavilhões e licenças de serviço; isso não é uma trajetória já conquistada nem propriedade de toda população. Gerar sem sobrescrever com `node game/create-clan-scenario.mjs /caminho/novo.json 10240`, importar com `--new --import-from /caminho/novo.json --modo rival`. `ver clã` mostra relatórios datados; custos, comida e salário são materiais. Consulte CLANS-CONTRACT.md e CLANS-ECONOMY-NEXT.md para limites e provas.
+O cenário qualificado de rivalidade tem clãs estabelecidos com dois milhões de afiliados anônimos e 10.240 pessoas nomeadas por clã, 32 pavilhões e licenças de serviço; isso não é uma trajetória já conquistada nem propriedade de toda população. Use a origem direta `--new --scenario two-great-clans --modo rival` com um save novo. O gerador JSON legado permanece para auditoria explícita. `ver clã` mostra relatórios datados; custos, comida e salário são materiais. Consulte CLANS-CONTRACT.md e CLANS-ECONOMY-NEXT.md para limites e provas.
