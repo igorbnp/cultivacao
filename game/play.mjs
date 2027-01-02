@@ -15,7 +15,7 @@ const usage=`Cultivação — RPG textual de mundo persistente
 node game/play.mjs [--save /absolute/save.sqlite] [--seed 20270103]
   [--genre xianxia|xuanhuan] [--prologue-years 16] [--modo solo|dupla|rival|elenco]
   [--actor p|q|cast-000001] [--provider ollama|openai-compatible --url http://127.0.0.1:11434 --model NOME]
-  [--dynasty] [--livelihood] [--civic] [--regional] [--clans] [--geopolitics] [--clan-succession] [--clan-mission] [--civic-merit] [--regional-merit] [--rivalry-series] [--wide-ledger] [--cast] [--creative] [--culture-practice] [--mystery] [--npc-ambitions] [--npc-recovery] [--import-from /absolute/legacy.json] [--new | --resume]
+  [--dynasty] [--livelihood] [--civic] [--regional] [--clans] [--geopolitics] [--clan-succession] [--clan-mission] [--civic-merit] [--regional-merit] [--rivalry-series] [--wide-ledger] [--cast] [--creative] [--culture-practice] [--mystery] [--npc-ambitions] [--npc-recovery] [--npc-livelihood-resilience] [--import-from /absolute/legacy.json] [--new | --resume]
   [--scenario two-great-clans [--scenario-named 128..20000]]
   --help
 O save padrão é em ~/.local/share/cultivacao/saves/default.sqlite.
@@ -31,6 +31,7 @@ a partida existente. Não use o mesmo save em outra partida.
 --clan-succession exige linhagens e clãs; a morte cria vacância e o conselho local decide, não a herança pessoal.
 --clans habilita clãs e administração material. --regional inclui coordenação entre sítios.
 --civic habilita mandatos locais; combine com ambos --dynasty e --livelihood, ou nenhum.
+--npc-livelihood-resilience permite auxílio parcial real e trabalho alternativo durante crise; inclui recuperação.
 --npc-recovery habilita recuperação real e tempo pessoal protegido de NPCs; exige fronteira sem compromissos e inclui NPC ambitions.
 --npc-ambitions habilita projetos autônomos dos moradores, junto com linhagem e sustento.
 --culture-practice habilita linhagem, sustento e currículos materiais das casas; exige adoção sem compromissos pendentes.
@@ -44,7 +45,7 @@ function options(argv){
   const out=Object.create(null);
   const allowed=['--save','--seed','--genre','--prologue-years','--modo','--actor','--provider','--url','--model','--import-from','--scenario','--scenario-named'];
   for(let i=0;i<argv.length;){
-    if(['--new','--resume','--dynasty','--livelihood','--civic','--regional','--clans','--geopolitics','--clan-succession','--clan-mission','--civic-merit','--regional-merit','--rivalry-series','--wide-ledger','--cast','--creative','--culture-practice','--mystery','--npc-ambitions','--npc-recovery'].includes(argv[i])){if(Object.hasOwn(out,argv[i]))throw Error('Flag repetida.');out[argv[i++]]=true;continue;}
+    if(['--new','--resume','--dynasty','--livelihood','--civic','--regional','--clans','--geopolitics','--clan-succession','--clan-mission','--civic-merit','--regional-merit','--rivalry-series','--wide-ledger','--cast','--creative','--culture-practice','--mystery','--npc-ambitions','--npc-recovery','--npc-livelihood-resilience'].includes(argv[i])){if(Object.hasOwn(out,argv[i]))throw Error('Flag repetida.');out[argv[i++]]=true;continue;}
     if(!allowed.includes(argv[i])||typeof argv[i+1]!=='string'||argv[i+1].startsWith('--')||Object.hasOwn(out,argv[i]))throw Error('Parâmetros inválidos. Use --help.');
     out[argv[i]]=argv[i+1];i+=2;
   }
@@ -65,7 +66,7 @@ async function main(){
   if(opts['--new']&&!opts['--import-from']&&!['p','q'].includes(actor))throw Error('Uma nova origem ainda não possui pontos de vista convidados.');
   if(opts['--rivalry-series']&&!['dupla','elenco','rival'].includes(playerMode))throw Error('Séries exigem escolhas independentes: use --modo dupla, elenco ou rival com esta opção explícita.');
   if(!scenarioSpec&&(opts['--cast']&&playerMode!=='elenco'||opts['--new']&&playerMode==='elenco'&&!opts['--cast']))throw Error('Elenco novo/adotado exige --modo elenco --cast explicitamente.');
-  if(!scenarioSpec&&!(opts['--npc-ambitions']||opts['--npc-recovery'])&&(opts['--civic']||opts['--regional']||opts['--clans']||opts['--clan-mission']||opts['--civic-merit']||opts['--regional-merit']||opts['--geopolitics'])&&Boolean(opts['--dynasty'])!==Boolean(opts['--livelihood']))throw Error('Combine --civic com os dois --dynasty e --livelihood, ou com nenhum.');
+  if(!scenarioSpec&&!(opts['--npc-ambitions']||opts['--npc-recovery']||opts['--npc-livelihood-resilience'])&&(opts['--civic']||opts['--regional']||opts['--clans']||opts['--clan-mission']||opts['--civic-merit']||opts['--regional-merit']||opts['--geopolitics'])&&Boolean(opts['--dynasty'])!==Boolean(opts['--livelihood']))throw Error('Combine --civic com os dois --dynasty e --livelihood, ou com nenhum.');
   const providers=['--provider','--url','--model'], useModel=providers.some(k=>opts[k]!==undefined);
   if(useModel&&!providers.every(k=>typeof opts[k]==='string'&&opts[k]))throw Error('Informe provedor, URL e modelo explicitamente.');
   const model=useModel?createAdapter({provider:opts['--provider'],baseUrl:opts['--url'],model:opts['--model'],structured:false,maxInputBytes:262144,timeoutMs:120000}):null;
@@ -74,7 +75,7 @@ async function main(){
   if(!opts['--save'])await fs.mkdir(home,{recursive:true,mode:0o700});
   if(scenarioSpec)output(scenarioPremise(scenarioSpec)+'\nPreparando a gravação no local privado...');
   else output(opts['--resume']?'Abrindo campanha existente...':'Abrindo campanha; uma nova origem simula a história de seu mundo e pode demorar.');
-  const store=await openStore({path:save,...(scenarioSpec?{scenario:scenarioSpec.name,scenarioNamed:scenarioSpec.named}:{}),...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:(opts['--npc-ambitions']||opts['--npc-recovery'])?(opts['--civic']?'dynasty-livelihood-civic-npc-v1':'dynasty-livelihood-npc-v1'):opts['--civic']?(opts['--dynasty']?'dynasty-livelihood-civic-v1':'integrated-civic-v1'):opts['--livelihood']?(opts['--dynasty']?'dynasty-livelihood-v1':'integrated-livelihood-v1'):(opts['--dynasty']?'dynasty':'integrated'),wideLedger:opts['--wide-ledger']??false,cast:opts['--cast']??false,creative:opts['--creative']??false,culturePractice:opts['--culture-practice']??false,mystery:opts['--mystery']??false,regional:opts['--regional']??false,clans:opts['--clans']??false,geopolitics:opts['--geopolitics']??false,clanSuccession:opts['--clan-succession']??false,clanMission:opts['--clan-mission']??false,civicMerit:opts['--civic-merit']??false,regionalMerit:opts['--regional-merit']??false,rivalrySeries:opts['--rivalry-series']??false,npcRecovery:opts['--npc-recovery']??false,createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
+  const store=await openStore({path:save,...(scenarioSpec?{scenario:scenarioSpec.name,scenarioNamed:scenarioSpec.named}:{}),...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:(opts['--npc-ambitions']||opts['--npc-recovery']||opts['--npc-livelihood-resilience'])?(opts['--civic']?'dynasty-livelihood-civic-npc-v1':'dynasty-livelihood-npc-v1'):opts['--civic']?(opts['--dynasty']?'dynasty-livelihood-civic-v1':'integrated-civic-v1'):opts['--livelihood']?(opts['--dynasty']?'dynasty-livelihood-v1':'integrated-livelihood-v1'):(opts['--dynasty']?'dynasty':'integrated'),wideLedger:opts['--wide-ledger']??false,cast:opts['--cast']??false,creative:opts['--creative']??false,culturePractice:opts['--culture-practice']??false,mystery:opts['--mystery']??false,regional:opts['--regional']??false,clans:opts['--clans']??false,geopolitics:opts['--geopolitics']??false,clanSuccession:opts['--clan-succession']??false,clanMission:opts['--clan-mission']??false,civicMerit:opts['--civic-merit']??false,regionalMerit:opts['--regional-merit']??false,rivalrySeries:opts['--rivalry-series']??false,npcRecovery:opts['--npc-recovery']??false,npcLivelihoodResilience:opts['--npc-livelihood-resilience']??false,createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
   try{
     if(scenarioSpec)output('Origem histórica gravada.');
     const castRows=store.castSummary?.();

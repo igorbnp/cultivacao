@@ -1,3 +1,4 @@
+import {needsAlternateLivelihood} from './integral-npc-livelihood-resilience.mjs';
 import {npcRecoveryEnabled,inRecovery,recoverEnergy,clearRecoveryIfRested,protectedFutureSpan} from './integral-npc-recovery.mjs';
 import {civicMeritDecisionPeople} from './integral-civic.mjs';
 import {geoDecisionPeople} from './integral-geopolitics.mjs';
@@ -14,7 +15,7 @@ import {isControlledActor} from './integral-controller-slots.mjs';
  * Actions are queued by the central scheduler; this module never advances time.
  */
 import {emit,rng} from './integral-world.mjs';
-import {siteFor,sameSite,ensureActorSite,siteRoutes,hubSiteId,reconcileLocality} from './integral-locality.mjs';
+import {siteFor,sameSite,ensureActorSite,siteRoutes,hubSiteId,reconcileLocality,waterAccess} from './integral-locality.mjs';
 import {LIVELIHOOD_KINDS,livelihoodEnabled,validLivelihoodAction,prepareLivelihood,preflightRecovery,dayRecovery,finishLivelihood,projectLivelihood,validateLivelihood} from './integral-livelihood.mjs';
 import {validSectDuty,prepareSectDuty,sectDutyOffers,preflightSectDuty,daySectDuty,finishSectDuty,dutyMentors,validateSectDuties} from './integral-sect-duty.mjs';
 import {admissionTeacherBusy,admissionOccupiedPeople,initAdmissions} from './integral-admissions.mjs';
@@ -465,17 +466,20 @@ function npcChoices(s,occupied){
  for(const a of Object.values(s.actors)){
   if(!a.alive||isControlledActor(s,a.id)||s.clans&&a.traits.clanDutyDay===s.day||a.travel||occupied.has(a.id)||a.traits.clanDutyDay===s.day||admissionBusy.has(a.id)||age(s,a)<12)continue;
   const site=siteFor(s,a);if(!site)continue;
+  const declared=a.traits.profession,resilience=needsAlternateLivelihood(s,a)&&!leaders?.has(a.id),alternate=resilience?['artisan','farmer','gatherer','collector','worker'].map(k=>offerFor(s,a,k)).filter(Boolean).sort((u,v)=>v.daily.coin-u.daily.coin)[0]:null;
+  const access=resilience&&!alternate&&a.inventory.water<2?waterAccess(s,a):null,draw=access?.allowed?Math.min(4-a.inventory.water,access.available):0;
   if(npcRecoveryEnabled(s)){
    clearRecoveryIfRested(s,a);
    if(a.traits.npcRecoveryDay===s.day)continue;
-   if(inRecovery(s,a)&&!a.traits.foodMissed&&!a.traits.waterMissed){recoverEnergy(s,a);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
+   if(!alternate&&!draw&&inRecovery(s,a)&&!a.traits.foodMissed&&!a.traits.waterMissed){recoverEnergy(s,a);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
    // Unfed people do not recover energy from an empty ration. If they still
    // have energy, a lawful paid job may fund future needs.
    if(a.energy<1)continue;
   }else if(a.energy<20){if(!a.traits.foodMissed&&!a.traits.waterMissed)a.energy=Math.min(a.maxEnergy,a.energy+2);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
 
+  if(draw>0){move(site.stock,a.inventory,'water',draw);a.energy--;a.traits.lastChoice={day:s.day,kind:'draw-water-for-subsistence',water:draw};continue;}
   if(a.inventory.food>=3&&a.inventory.water>=3&&a.inventory.coin>=10&&s.day%7!==0)continue;
-  const declared=a.traits.profession,primary=offerFor(s,a,declared),hasAmbition=ambitions&&s.society.npcAmbitions.people[a.id]&&!leaders.has(a.id),secondary=!primary&&hasAmbition?['artisan','farmer','gatherer','worker'].map(k=>offerFor(s,a,k)).filter(Boolean).sort((u,v)=>v.daily.coin-u.daily.coin)[0]:null,offer=primary??secondary??(['mentor','governor','teacher'].includes(declared)?null:offerFor(s,a,'gatherer'));
+  const primary=offerFor(s,a,declared),hasAmbition=ambitions&&s.society.npcAmbitions.people[a.id]&&!leaders.has(a.id),secondary=!primary&&hasAmbition?['artisan','farmer','gatherer','worker'].map(k=>offerFor(s,a,k)).filter(Boolean).sort((u,v)=>v.daily.coin-u.daily.coin)[0]:null,offer=primary??alternate??secondary??(['mentor','governor','teacher'].includes(declared)?null:offerFor(s,a,'gatherer'));
   if(!offer)continue;const d=offer.daily;
   if(!int(a.inventory.food,0,Number.MAX_SAFE_INTEGER-d.food)||!int(a.inventory.water,0,Number.MAX_SAFE_INTEGER-d.water)||!int(a.inventory.coin,0,Number.MAX_SAFE_INTEGER-d.coin))continue;
   move(site.stock,a.inventory,'food',d.food);move(site.stock,a.inventory,'water',d.water);move(site.stock,a.inventory,'coin',d.coin);
