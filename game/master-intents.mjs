@@ -38,7 +38,7 @@ export function sequenceParts(text){
  if(parts.length===1||parts.some(x=>!x.trim()))return null;
  return parts.map(x=>x.trim());
 }
-const refFields=new Set(['case','witness','target','mentor','to','student','sponsor','institution','application','seat','offer','workshop','branch','charter','gate','contract','method','research','deposit','heir','estate','memory','household','gestation','former','child','caretaker','worker','job','compact','region','authorization','petition','mandate','resident','ballot','officer','incident','order','credential','audience']);
+const refFields=new Set(['case','witness','target','mentor','to','student','sponsor','institution','application','seat','offer','workshop','branch','charter','gate','contract','method','research','deposit','heir','estate','memory','household','gestation','former','child','caretaker','worker','job','compact','region','authorization','petition','mandate','resident','ballot','officer','incident','order','credential','audience','endorsement']);
 const identityFields=new Set(['case','witness','id',...refFields,'leader','teacher','examiner','site','toSite','fromSite','route','name','clan']);
 const idLike=s=>typeof s==='string'&&/^[\w.:-]{1,128}$/u.test(s);
 /** All referenced IDs must already appear in the actor's projected data.
@@ -58,11 +58,13 @@ export function visibleIdentifiers(view){
  walk(view);return ids;
 }
 export function referencesVisible(action,view){
+ if(action.kind==='civic-answer-endorsement'&&!(view.civic?.merit?.endorsements??[]).some(e=>e.id===action.endorsement&&e.resident===view.world?.actor?.id&&e.status==='offered'))return false;
+ if(action.kind==='civic-request-endorsement'&&!(view.civic?.services??[]).some(r=>r.site===action.site))return false;
  if(action.kind==='clan-mission-close'&&!(view.clanMission?.records??[]).some(m=>m.id===action.mission&&m.status==='open'))return false;
  if(action.kind==='clan-answer-successor'&&!(view.clanSuccession??[]).some(c=>(c.nominations??[]).some(n=>n.id===action.offer&&n.candidate===view.world?.actor?.id&&n.status==='offered')))return false;
  if(action.kind==='clan-testify-death'&&!(view.clanSuccession??[]).some(c=>c.clan===action.clan&&(c.vacancies??[]).some(v=>v.leader===action.leader&&v.knownAt===null)))return false;
  const ids=visibleIdentifiers(view);
- return Object.entries(action).every(([k,v])=>!(refFields.has(k)||['civic-petition','regional-budget','regional-return-budget','clan-request-license'].includes(action.kind)&&k==='site'||action.kind==='geo-impose-closure'&&k==='route'||action.kind==='clan-testify-death'&&['clan','leader'].includes(k)||action.kind==='clan-mission-provision'&&k==='destination'||action.kind==='clan-mission-close'&&k==='mission')||(typeof v==='string'&&ids.has(v)));
+ return Object.entries(action).every(([k,v])=>!(refFields.has(k)||['civic-petition','civic-request-endorsement','regional-budget','regional-return-budget','clan-request-license'].includes(action.kind)&&k==='site'||action.kind==='geo-impose-closure'&&k==='route'||action.kind==='clan-testify-death'&&['clan','leader'].includes(k)||action.kind==='clan-mission-provision'&&k==='destination'||action.kind==='clan-mission-close'&&k==='mission')||(typeof v==='string'&&ids.has(v)));
 }
 export function isDeprecatedAction(x){return ['send','join-sect','recruit','learn-method'].includes(x?.kind)||x?.kind==='study'&&Object.hasOwn(x,'mentor')}
 export function isLineageAction(x){return ['continue-lineage','retire-lineage'].includes(x?.kind)}
