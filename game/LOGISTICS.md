@@ -81,3 +81,33 @@ No new runtime dependency, clock, spendable inventory replica, external
 model, credentials or network access. Dynamics beyond this fixed eight-
 world authored route topology, millions-year integration throughput and
 player subjective quality remain unmeasured.
+
+## Access progression from prepared powerful leaders (supplementary proof)
+
+A preexisting rank-3 character does not inherently possess a route, permit,
+or governor relationship. The additional test starts them at the actual
+capital endpoint (governor remains at his original site), explicitly funds
+physical expedition supplies by transfer from local stocks, and leaves all
+relationships/knowledge/permits absent. The existing engine already supports
+a non-arbitrary path to permission. Actual survey (3 days), conversation
+(1 day), two witnessed negotiation demonstrations (14 + 7 days) produce
+directed trust 22 from zero. Permit is obtained at day39; activation needs
+60 days and real materials/fuel. Both genre tests cross 120 actual days,
+arrive at day357, verify resource and population conservation, and reload
+byte-exactly. Xuanhuan requires additional measured resonance knowledge
+specific to the departure hub and pays materials + different fuel/toll.
+It cannot reuse old-world knowledge at the destination.
+
+This is a **prepared powerful-career fixture**, not a natural origin-to-
+immortal claim. Ordinary-origin earning/practice and every multiworld
+geopolitical campaign remain distinct tests. No changes to mechanics or
+journal versions are needed for this prepared gate access.
+
+Offline phrases now resolve only a locally visible gate or a personally
+surveyed gate for a permit, e.g. `mapear portal gate-0-1`, `solicitar licença
+para portal gate-0-1`, `despertar portal gate-0-1`, `ver licenças de passagem`.
+The same tabletop player's confirmation preview discloses the complete
+physical gate fee and nominal arrival date separately from carried food
+and water; it does not treat awakening as immediate opening or arrival.
+
+Na porta sobre o registro PR19, o mesmo percurso de ambos os gêneros foi exercitado tanto com contadores ordinários quanto ledger largo; nenhuma mecânica ou gramática histórica de portal mudou. A prévia mostra taxas da passagem e não anuncia sucesso antes da chegada.

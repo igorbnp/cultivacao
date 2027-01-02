@@ -466,14 +466,14 @@ function npcChoices(s,occupied){
   a.energy--;a.traits.workDays=(a.traits.workDays??0)+1;a.traits.lastChoice={day:s.day,kind:'work-for-subsistence',profession:offer.profession,coin:d.coin,food:d.food,water:d.water,output};s.society.metrics.npcWorkDays++;
  }
 }
-export function tickSociety(s,days=1,{deferLocality=false}={}){
+export function tickSociety(s,days=1,{deferLocality=false,protectedNPCs=[]}={}){
  if(!s.society?.initialized)initSociety(s);if(s.society.lastTick>=s.day)return s;
  s.society.lastTick=s.day;estates(s);let macroChanged=false,pendingCustody=null;for(const c of Object.values(s.society.cargo))if(transitCustody(s,c))macroChanged=true;
  for(const t of Object.values(s.society.institutions)){if(t.status!=='active')continue;succession(s,t);if(t.status!=='active')continue;
   for(const k of t.members){const a=s.actors[k];if(a&&!a.alive&&a.faction===t.id){a.formerFaction=t.id;a.faction=null;}}
   t.members=t.members.filter(k=>alive(s,k));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
   if(s.day-t.lastMaintenance>=30){if(t.kind==='polity'&&!pendingCustody)pendingCustody=new Set(Object.values(s.society.cargo).map(c=>cargoKey(c.institution,c.from,c.to,c.resource)));monthly(s,t,pendingCustody);if(t.kind==='polity')macroChanged=true;}}
- for(const m of Object.values(s.society.messages))processMail(s,m);npcChoices(s,advanceContracts(s));if(macroChanged&&!deferLocality)reconcileLocality(s);
+ for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);for(const id of protectedNPCs)occupied.add(id);npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
  s.society.metrics.named=Object.keys(s.actors).length;return s;
 }
 export function householdTransfers(s,aid,fromDay=s.day,toDay=s.day){return s.events.filter(e=>e.kind==='family-ration'&&e.day>=fromDay&&e.day<=toDay&&(e.from===aid||e.to===aid)).map(e=>({day:e.day,from:e.from,to:e.to,resource:e.resource,amount:e.amount}));}

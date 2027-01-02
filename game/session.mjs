@@ -95,6 +95,26 @@ export function parseIntent(text, view) {
   if(['ver pactos','ver governo','ver governanca'].includes(t)&&view.governance)return observe('governance');
   if(['ver portais','ver correio','ver transporte'].includes(t)&&view.logistics)return observe('logistics');
   if(['ver projetos','projetos','ver artefatos','artefatos'].includes(t))return view.creative?observe('creative'):ask('Projetos criativos não estão habilitados nesta campanha.');
+  if(['ver misterios','ver pistas','meus misterios'].includes(t))return view.mystery?observe('mystery'):ask('Mistérios não foram habilitados nesta campanha.');
+  if(['investigar ruinas','mapear ruinas','procurar ruinas','investigar ruinas locais'].includes(t))return view.mystery?action({kind:'survey-ruins'}):ask('Mistérios não foram habilitados nesta campanha.');
+  let mysteryMatch=t.match(/^(examinar rastro|recuperar reliquia) (?:de|do) (.+)$/);
+  if(mysteryMatch){const cid=knownId(mysteryMatch[2],view.mystery?.cases??[],'o mistério conhecido');return typeof cid==='string'?action({kind:mysteryMatch[1]==='examinar rastro'?'inspect-trace':'recover-relic',case:cid}):cid;}
+  mysteryMatch=t.match(/^entrevistar (.+?) sobre (.+)$/);
+  if(mysteryMatch){const cid=knownId(mysteryMatch[2],view.mystery?.cases??[],'o mistério conhecido'),witness=knownPerson(mysteryMatch[1],view,view.society?.localPeople??[],'a testemunha presente');return typeof cid!=='string'?cid:typeof witness!=='string'?witness:action({kind:'interview-witness',case:cid,witness});}
+  mysteryMatch=t.match(/^testar hipotese (.+?) (?:no|em) (.+)$/);
+  if(mysteryMatch){const cid=knownId(mysteryMatch[2],view.mystery?.cases??[],'o mistério conhecido');if(typeof cid!=='string')return cid;const h=knownId(mysteryMatch[1],view.mystery.cases.find(c=>c.id===cid).hypotheses.map(x=>({id:x.id,name:x.label})),'a hipótese listada');return typeof h==='string'?action({kind:'test-hypothesis',case:cid,hypothesis:h}):h;}
+
+  if(['ver licencas de passagem','ver licencas de portais','meus levantamentos de portais'].includes(t)&&view.progression)return observe('progression.surveys','progression.permits');
+  let gateMatch=t.match(/^(mapear|examinar|estudar|inspecionar|levantar|despertar|ativar|abrir) (?:o )?portal(?: (.+))?$/);
+  let gateKind=gateMatch&&(['despertar','ativar','abrir'].includes(gateMatch[1])?'open-gate':'survey-gate'),gateQuery=gateMatch?.[2];
+  if(!gateMatch){gateMatch=t.match(/^(?:pedir|solicitar|requerer) licenca (?:para|do|de) (?:o )?portal(?: (.+))?$/);if(gateMatch){gateKind='gate-permit';gateQuery=gateMatch[1];}}
+  if(gateMatch){
+    const local=(view.logistics?.gates??[]).map(g=>({id:g.id,name:g.name})),known=gateKind==='gate-permit'?(view.progression?.surveys??[]).map(g=>({id:g.gate,name:g.name})):local;
+    const ids=[...new Set(known.map(g=>g.id))];
+    const gate=gateQuery?knownId(gateQuery,known,'o portal conhecido'):ids.length===1?ids[0]:ask('Informe o ID do portal. Para licença, é necessário já ter realizado o próprio levantamento.');
+    return typeof gate==='string'?action({kind:gateKind,gate}):gate;
+  }
+
   if(aliases.has(t))return action({kind:aliases.get(t)});
   let m;
   if((m=t.match(new RegExp('^(descansar|descanso|viver|vivo|esperar|espero) (?:por |durante )?'+durationPhrase+'$'))))return withDays(['descansar','descanso'].includes(m[1])?'rest':'live',m[2]);
@@ -225,6 +245,7 @@ function readProjection(view,path){
 }
 export const grammar = `Use uma ação JSON kind com os campos indicados; para um objetivo composto, um plano de duas a quatro ações conhecidas (opcionais entre colchetes):
 live/rest(days), travel(to), draw-water(amount), provision(enabled), seek(role), talk(target,topic), work(profession,days), apprentice(mentor,days), buy(resource,amount), basket(food,water,[materials],[essence]), study(skill), cultivate(discipline,days), breakthrough(discipline), leave-sect(), found-sect(name,discipline), donate(resource,amount), aid(target,resource,amount), petition(region), family-policy(share,receive), contract(target,profession,days,coinPerDay), collect-contract(contract), cancel-contract(contract).
+survey-ruins(), inspect-trace(case), interview-witness(case,witness), test-hypothesis(case,hypothesis), recover-relic(case): apenas mistério habilitado e pistas próprias conhecidas, presença física; hipóteses podem estar erradas; não invente conclusões.
 practice-method(method,days), nominate-successor(target), establish-branch(caretaker,name), branch-service(branch,resource,amount), council-charter(branch), charter-policy(charter,policy,limit), survey-gate(gate), gate-permit(gate), open-gate(gate), offer-contest(target,discipline,stake), accept-contest(offer), offer-rivalry(target,discipline), respond-rivalry(offer,stance).
 open-workshop(name,craft,tenure), fund-workshop(workshop,resource,amount), withdraw-workshop(workshop,resource,amount), buy-input(workshop,amount), produce-workshop(workshop,days), sell-goods(workshop,amount,[minPrice]), hire-worker(workshop,worker,days,wage), repair-workshop(workshop), renew-lease(workshop), sect-duty(track,mentor,[profession],days), sect-recovery(days,[authorization]), authorize-sect-recovery(target,days).
 prospect(resource: essence/materials/food), gather(deposit,days), start-research(name,discipline,[focus]), experiment-technique(research,approach), consolidate-research(research), formulate-technique(research), offer-instruction(method,student), accept-instruction(offer), observe-cycle(), distill(), harmonize(), scan-vein(), refine-crystal(), build-lattice(), attune-lattice().
@@ -328,6 +349,11 @@ export class Session {
     if(x.kind==='sect-duty'&&preview.sectDuty){
       const q=preview.sectDuty;disclosed.dever={track:q.track,mentor:q.mentor,sect:q.sect,creditPerDay:q.credit,creditBalance:q.creditBalance,obligation:q.obligation,recheckDaily:true,...(q.culturalPractice?{curriculum:q.culturalPractice.skill,policy:q.culturalPractice.reason,studyMaterialsPerDay:q.culturalPractice.studyMaterials}:{}),...(q.supplies?{firstDaySupplies:q.supplies.goods,firstDayTreasuryPurchase:q.supplies.cost}:{}),...(typeof q.coin==='number'?{houseWagePerDay:q.coin,rations:q.rations}:{})};
     }
+    if(['survey-ruins','inspect-trace','interview-witness','test-hypothesis','recover-relic'].includes(x.kind)&&typeof preview.scope==='string')disclosed.scope=preview.scope;
+    if(preview.gatePassage){
+      const {departedAt,arrivesAt,fee}=preview.gatePassage;
+      disclosed.travessia={departedAt,arrivesAt,fee:structuredClone(fee),scope:'Taxa de entrada paga na partida; provisões diárias são consumidas à parte. A chegada depende da travessia física.'};
+    }
     if(preview.appointment){
       const a=preview.appointment;disclosed.agendamento={examDay:a.examDay,examDuration:a.examDuration,examiner:a.examiner};
     }
@@ -349,7 +375,7 @@ export class Session {
       const o=(view.recentOutcomes??[]).find(o=>o.requestId===p.waitingFor);
       if(!o){this.plan=null;return {status:'recusado',reason:'Não há desfecho disponível da etapa anterior; formule nova intenção sem presumir sucesso.'};}
       const r=o.result??{},type=r.type??'';
-      if(!o.ok||type==='work-partial'||r.partial===true||Number.isSafeInteger(r.worked)&&Number.isSafeInteger(r.requested)&&r.worked<r.requested||/interrupted|failed|declined|cancelled|expired/i.test(type)||r.success===false||r.type==='sought'&&Array.isArray(r.matches)&&!r.matches.length||r.type==='prospecting'&&r.found===false||r.type==='recruit-exam-assessed'&&r.outcome==='exam-failed'||r.type==='recruit-consent-pending'){
+      if(!o.ok||type==='work-partial'||r.partial===true||Number.isSafeInteger(r.worked)&&Number.isSafeInteger(r.requested)&&r.worked<r.requested||/interrupted|failed|declined|cancelled|expired/i.test(type)||r.success===false||r.type==='sought'&&Array.isArray(r.matches)&&!r.matches.length||r.type==='prospecting'&&r.found===false||r.type==='recruit-exam-assessed'&&r.outcome==='exam-failed'||r.type==='recruit-consent-pending'||r.type==='ruin-survey-empty'||r.type==='ruin-hypothesis-tested'&&r.status!=='verified'){
         this.plan=null;return {status:'recusado',reason:'A etapa anterior teve resultado parcial, recusado ou interrompido. Leia o diário e proponha um caminho novo.'};
       }
       p.waitingFor=null;
