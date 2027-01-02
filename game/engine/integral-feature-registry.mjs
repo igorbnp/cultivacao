@@ -16,6 +16,7 @@ const descriptors=Object.freeze({
  livelihood:Object.freeze({version:1,legacySchema:9,legacyMap:true,topLevel:false,marker:w=>w.society?.livelihoodPolicy?{adoptedAt:w.society.livelihoodPolicy.adoptedAt}:null}),
  civic:Object.freeze({version:1,legacySchema:11,legacyMap:false,marker:w=>w.civic?{adoptedAt:w.civic.adoptedAt,legacy:w.civic.adoptedAt===undefined}:null})
 });
+export const NPC_AMBITIONS_DESCRIPTOR=Object.freeze({version:1,requires:Object.freeze(['dynasty','livelihood']),topLevel:false,marker:w=>w.society?.npcAmbitions?{adoptedAt:w.society.npcAmbitions.adoptedAt}:null});
 export const WIDE_LEDGER_DESCRIPTOR=Object.freeze({version:1,legacySchema:10,legacyMap:false,representationOnly:true,marker:w=>w.wideLedger?{adoptedAt:w.wideLedger.adoptedAt,adoptedRevision:w.wideLedger.adoptedRevision}:null});
 /** Extensions are supplied by trusted module code. A feature is not admitted
  * merely because its name is reserved. Each extension must define its marker,

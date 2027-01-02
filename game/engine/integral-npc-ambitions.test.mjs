@@ -1,0 +1,50 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {pathToFileURL} from 'node:url';import {createCampaign} from './integral-engine.mjs';import {createWorld,totals,populationTotal} from './integral-world.mjs';import {initSociety} from './integral-society.mjs';import {siteFor,siteRoutes,ensureActorSite} from './integral-locality.mjs';import {preference} from './integral-npc-ambition-state.mjs';
+const mode='dynasty-livelihood-npc-v1',dual='dynasty-livelihood-v1',seed=20270103;
+const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+function rehash(s){const {journal,initialHash,stateHash,...body}=s;s.stateHash=sha(body);const r=journal.at(-1);r.stateHash=s.stateHash;const {recordHash,...rest}=r;r.recordHash=sha(rest);return s;}
+function ledger(a,b){const x=totals(a),y=totals(b);for(const k of Object.keys(x))assert.equal(y[k]-x[k],b.metrics.created[k]-a.metrics.created[k]-(b.metrics.consumed[k]-a.metrics.consumed[k])-(b.metrics.lost[k]-a.metrics.lost[k]),k);assert.equal(populationTotal(b)-populationTotal(a),b.metrics.births-a.metrics.births-(b.metrics.deaths-a.metrics.deaths));}
+function drive(g,tag){let i=0;function go(slot,x){const c=g.controller(slot),pre=c.preview(x);assert.ok(pre.ok,JSON.stringify({slot,x,pre}));const r=c.submit(x,g.summary().revision,tag+'-'+(++i));assert.ok(r.ok,r.reason);return r;}function live(days){for(const slot of ['p','q'])go(slot,{kind:'live',days});}return {go,live};}
+function analyze(w){const z=w.society.npcAmbitions,counts={},actors=new Set(),parallel=new Array(w.day+2).fill(0);for(const t of Object.values(z.tasks)){const k=t.action.kind+'/'+t.status;counts[k]=(counts[k]??0)+1;if(t.status==='completed')actors.add(t.actor);for(let d=t.startDay+1;d<=Math.min(t.endedAt??w.day,w.day);d++)parallel[d]++;}return {count:counts,distinct:actors.size,peak:Math.max(...parallel),metrics:z.metrics};}
+test('fresh organic world, actual 180 days, many simultaneous local journeys, experiments and learning in both genres',{timeout:120000},()=>{
+ for(const genre of ['xianxia','xuanhuan']){
+  const g=createCampaign({seed,genre,prologueYears:0,ruleset:mode}),initial=g.save().world,d=drive(g,'organic-'+genre);for(let i=0;i<3;i++)d.live(60);const s=g.save(),z=s.world.society.npcAmbitions,a=analyze(s.world);
+  assert.equal(s.world.day,180);assert.ok(a.distinct>120,JSON.stringify(a));assert.ok(a.peak>15);for(const k of ['travel/completed','prospect/completed','gather/completed','study/completed','start-research/completed','experiment-technique/completed'])assert.ok(a.count[k]>0,k);
+  for(const t of Object.values(z.tasks)){assert.ok(!['p','q'].includes(t.actor));assert.ok(!['p','q'].includes(t.target));if(t.domain==='gather'&&t.status==='completed')assert.ok(s.world.gathering.receipts[t.id]);}
+  assert.ok(!g.controller('p').view().society.ownFormerAmbitions);assert.ok(!g.controller('q').view().society.ownFormerAmbitions);assert.ok(!JSON.stringify(g.controller('p').view()).includes(z.prefix));
+  assert.equal(s.journal.length,6);assert.ok(s.journal.every(r=>r.actionSchema===13&&r.rulesetFeatures.npcAmbitions===1));ledger(initial,s.world);assert.equal(createCampaign({saveJSON:g.saveJSON()}).saveJSON(),g.saveJSON());console.log(JSON.stringify({genre,organic:a,rawBytes:Buffer.byteLength(g.saveJSON())}));
+ }
+});
+test('actual family-oriented NPCs build trust through gifts and meetings, agree independently, materially prepare and have descendant',{timeout:180000},()=>{
+ const w=createWorld({seed,genre:'xianxia'});initSociety(w);const [a,b]=Object.values(w.actors).filter(a=>a.id.startsWith('disciple-')&&preference(w,a)==='family'),route=siteRoutes(w,w.actors.p.site).find(r=>r.kind!=='world-gate'&&!w.locality.sites[r.toSite]);assert.ok(a&&b&&route);
+ // Staged initial co-location and wealth; no relationship, offers, family
+ // records or progress fabricated. Both remain free autonomous named people.
+ for(const x of [a,b]){x.region=route.toRegion;ensureActorSite(w,x,route.toSite);}
+ for(const k of ['food','water','coin']){const n=k==='coin'?300:220;siteFor(w,a).stock[k]-=n;a.inventory[k]+=n;}siteFor(w,b).stock.coin-=100;b.inventory.coin+=100;
+ assert.ok(!w.society.contacts[a.id]?.[b.id]);assert.equal(w.society.relations[a.id+':'+b.id]??0,0);
+ const g=createCampaign({world:w,prologueYears:0,ruleset:mode}),d=drive(g,'family'),initial=g.save().world;for(let i=0;i<8;i++)d.live(60);
+ const s=g.save(),c=s.world.society.continuity,z=s.world.society.npcAmbitions,h=Object.values(c.households).find(h=>h.partners.includes(a.id)&&h.partners.includes(b.id)),gest=Object.values(c.gestations).find(g=>g.parents.includes(a.id)&&g.parents.includes(b.id));assert.ok(h&&gest,JSON.stringify({h,gest}));assert.equal(gest.status,'born');const child=s.world.actors[gest.child];assert.ok(child?.alive&&child.traits.parents.includes(a.id)&&child.traits.parents.includes(b.id));
+ const o=c.offers[h.offer],desc=c.offers[gest.offer];assert.equal(o.status,'accepted');assert.ok(o.resolvedAt>o.day);assert.equal(desc.status,'accepted');assert.ok(desc.resolvedAt>desc.day);assert.ok(gest.startedAt>=h.formedAt);
+ const relevant=Object.values(z.tasks).filter(t=>[a.id,b.id].includes(t.actor)&&t.status==='completed');assert.ok(relevant.some(t=>t.action.kind==='talk'));assert.ok(relevant.some(t=>t.action.kind==='personal-aid'));assert.ok(relevant.some(t=>t.action.kind==='household-contribute'));assert.ok(s.world.society.relations[a.id+':'+b.id]>=15);
+ assert.ok(!Object.values(c.offers).some(o=>['p','q'].includes(o.from)||['p','q'].includes(o.to)));ledger(initial,s.world);assert.equal(createCampaign({saveJSON:g.saveJSON()}).saveJSON(),g.saveJSON());console.log(JSON.stringify({familyStage:{parents:[a.id,b.id],meeting:relevant.find(t=>t.action.kind==='talk').endedAt,house:h.formedAt,descendantPlan:gest.startedAt,birth:child.bornAt,trust:s.world.society.relations[a.id+':'+b.id],actualAid:relevant.filter(t=>t.action.kind==='personal-aid').length}}));
+});
+test('explicit opt-in migration preserves historical raw state and refuses fake NPC receipt/prefix/downgrade',{timeout:120000},async()=>{
+ const old=createCampaign({seed,prologueYears:0,ruleset:dual}),d=drive(old,'old');d.live(30);const raw=old.saveJSON(),baseline=old.save();const ref=process.env.CULTIVACAO_NPC_REFERENCE_ENGINE;if(ref){const other=(await import(pathToFileURL(ref))).createCampaign({seed,prologueYears:0,ruleset:dual});drive(other,'old').live(30);assert.equal(other.saveJSON(),raw);}
+ const newer=createCampaign({saveJSON:raw,ruleset:mode}),p=newer.controller('p');assert.equal(newer.saveJSON(),raw);assert.ok(p.preview({kind:'live',days:30}).ok);assert.equal(newer.saveJSON(),raw);drive(newer,'new').live(30);const s=newer.save(),z=s.world.society.npcAmbitions;assert.equal(z.adoptedAt,30);assert.deepEqual(s.journal.slice(0,baseline.revision),baseline.journal);assert.ok(Object.values(z.tasks).every(t=>t.startDay>=30));assert.equal(newer.controller('p').submit({kind:'live',days:1},s.revision,z.prefix+'999').ok,false);assert.equal(newer.saveJSON(),JSON.stringify(s));
+ const fake=structuredClone(s),task=Object.values(fake.world.society.npcAmbitions.tasks).find(t=>t.domain==='gather'&&t.status==='completed');assert.ok(task);task.result.found=!task.result.found;assert.throws(()=>createCampaign({save:rehash(fake)}),/Invalid/);
+ const downgrade=structuredClone(s);delete downgrade.journal.at(-1).rulesetFeatures.npcAmbitions;assert.throws(()=>createCampaign({save:rehash(downgrade)}),/Invalid|downgraded/);
+ assert.equal(createCampaign({saveJSON:newer.saveJSON()}).saveJSON(),newer.saveJSON());ledger(baseline.world,s.world);
+});
+
+test('NPC-owned commitment blocks controller interference; independent conflicting priority refuses proposal once, no automatic kinship',{timeout:120000},()=>{
+ const w=createWorld({seed,genre:'xianxia'});initSociety(w);
+ const people=Object.values(w.actors).filter(a=>a.id.startsWith('disciple-')),a=people.find(v=>preference(w,v)==='family'),b=people.find(v=>preference(w,v)==='research');assert.ok(a&&b);
+ const route=siteRoutes(w,w.actors.p.site).find(r=>r.kind!=='world-gate'&&!w.locality.sites[r.toSite]);for(const x of [a,b,w.actors.p]){x.region=route.toRegion;ensureActorSite(w,x,route.toSite);}w.actors.p.bornAt=-25*365;
+ // Boundary fixture: acquainted adults with trust from prior history but
+ // different life priorities. No proposal or family has been pre-created.
+ for(const x of [a,b,w.actors.p])for(const k of ['food','water','coin']){const n=k==='coin'?100:160;siteFor(w,x).stock[k]-=n;x.inventory[k]+=n;}
+ for(const [x,y] of [[a,b],[b,a]]){w.society.contacts[x.id]={[y.id]:{name:y.name,region:y.region,site:y.site,seenAt:0}};w.society.relations[x.id+':'+y.id]=14;}
+ const g=createCampaign({world:w,prologueYears:0,ruleset:mode}),d=drive(g,'conflict'),initial=g.save().world;let deniedBusy=false;
+ for(let i=0;i<75;i++){d.live(1);const s=g.save().world,z=s.society.npcAmbitions;if(z.people[b.id]?.active&&!s.actors[b.id].travel&&!deniedBusy){const x={kind:'talk',target:b.id,topic:'Quero tomar seu tempo'},raw=g.saveJSON(),pre=g.controller('p').preview(x);assert.equal(pre.ok,false);assert.match(pre.reason,/comprometida/);assert.equal(g.saveJSON(),raw);deniedBusy=true;}const declined=Object.values(s.society.continuity.offers).find(o=>o.from===a.id&&o.to===b.id&&o.type==='household'&&o.status==='declined');if(deniedBusy&&declined)break;}
+ assert.ok(deniedBusy);const s=g.save().world,c=s.society.continuity,declined=Object.values(c.offers).find(o=>o.from===a.id&&o.to===b.id&&o.type==='household'&&o.status==='declined');assert.ok(declined,JSON.stringify(Object.values(c.offers).filter(o=>o.from===a.id)));assert.match(declined.reason,/prioridade atual/);assert.ok(!Object.values(c.households).some(h=>h.partners.includes(a.id)&&h.partners.includes(b.id)));
+ d.live(35);const later=g.save().world;assert.equal(Object.values(later.society.continuity.offers).filter(o=>o.from===a.id&&o.to===b.id&&o.type==='household').length,1,'refusal is respected for a cooldown');ledger(initial,later);
+});

@@ -1,3 +1,4 @@
+import {npcAmbitionBusy} from './integral-npc-ambition-state.mjs';
 /** Finite civic delegations; additive rules activate only through a civic action.
  * Services transfer inventoried supplies at the actual site, not remote treasury.
  * Council decisions confer a named local mandate, never a change of population ownership. */
@@ -86,7 +87,7 @@ export function tickCivic(s){if(!s.civic)return;for(const p of Object.values(s.c
  if(!validHead(s,p)||!validCouncil(s,p)){p.status='revoked';p.closedAt=s.day;privateEvent(s,p,'civic-mandate-revoked',{reason:'office-holder-changed'});continue;}
  if(p.status==='active'){if(s.day>=p.endsAt){p.status='expired';p.closedAt=s.day;const delivered=p.grant?zDelivered(s.civic,p):0;p.unfulfilledGrant=p.grant?Math.max(0,p.grant.amount-delivered):0;privateEvent(s,p,'civic-mandate-expired',{unfulfilledGrant:p.unfulfilledGrant});}continue;}
  if(s.day>p.offerExpiresAt){p.status='expired';p.closedAt=s.day;privateEvent(s,p,'civic-petition-expired');continue;}
- if(s.day>p.offeredAt&&!isControlledActor(s,p.official)&&consent(s,p)){
+ if(s.day>p.offeredAt&&!isControlledActor(s,p.official)&&!npcAmbitionBusy(s,p.official)&&consent(s,p)){
   const trust=s.society.relations[p.official+':'+p.applicant]??0;
   resolve(s,p,trust>=15,trust>=15?'verified-local-services-and-trust':'insufficient-directed-trust');
  }

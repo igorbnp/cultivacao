@@ -1,3 +1,4 @@
+import {npcAmbitionBusy} from './integral-npc-ambition-state.mjs';
 /** Stable remote controller slots, never reused actor identities. Optional
  * dynasty mode uses these shared predicates; legacy saves keep p/q exactly. */
 export const SLOT_IDS=Object.freeze(['p','q']);
@@ -18,6 +19,7 @@ function hasKnownLineage(s,previous,child){
  return !!child?.traits?.continuityBorn&&child.traits.parents?.includes(previous)&&!!Object.values(s.society?.continuity?.gestations??{}).find(g=>g.child===child.id&&g.status==='born'&&g.knownOutcome?.[previous]);
 }
 function pendingNPCObligation(s,aid,pending){
+ if(npcAmbitionBusy(s,aid))return true;
  if(Object.values(s.society?.contracts??{}).some(c=>c.worker===aid&&c.status==='active')||Object.values(s.enterprise?.contracts??{}).some(c=>c.worker===aid&&c.status==='active'))return true;
  if(Object.values(s.admissions?.applications??{}).some(c=>['scheduled','in-progress'].includes(c.status)&&[c.actor,c.examiner].includes(aid))||Object.values(s.admissions?.studies??{}).some(c=>c.status==='active'&&[c.actor,c.teacher].includes(aid))||Object.values(s.admissions?.demonstrations??{}).some(c=>c.status==='active'&&[c.actor,c.mentor].includes(aid)))return true;
  return Object.values(pending??{}).some(wrapper=>{

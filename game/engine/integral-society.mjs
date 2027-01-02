@@ -1,4 +1,6 @@
 import {addResource} from './integral-wide-ledger.mjs';
+import {npcAmbitionsEnabled,npcAmbitionBusy} from './integral-npc-ambition-state.mjs';
+import {tickNPCambitions,validateNPCambitions,reportNPCAmbition,projectOwnNPCAmbitions} from './integral-npc-ambitions.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** Integral society: identified actors are a sampled subset of aggregate cohorts.
  * No citizen is materialized twice, and no actor/treasury balance is minted on identification.
@@ -119,7 +121,7 @@ function offerFor(s,a,profession){
  return {id:j.id,profession:j.profession,skill:j.skill,outputResource:j.outputResource,baseOutput:j.baseOutput,input:j.input?structuredClone(j.input):null,coinWage:coin,daily:{food,water,coin},employer:r.id};
 }
 function apprenticeship(s,a,m,mentorSupport=livelihoodEnabled(s)){
- if(!m||!m.alive||m.travel||!sameSite(s,a,m)||isControlledActor(s,m.id)||m.energy<10||enterpriseWorkers(s).has(m.id)||s.admissions&&Object.values(s.society.contracts??{}).some(c=>c.worker===m.id&&c.status==='active'))return null;
+ if(!m||!m.alive||m.travel||!sameSite(s,a,m)||isControlledActor(s,m.id)||m.energy<10||npcAmbitionBusy(s,m.id)||enterpriseWorkers(s).has(m.id)||s.admissions&&Object.values(s.society.contracts??{}).some(c=>c.worker===m.id&&c.status==='active'))return null;
  const j=offerFor(s,a,m.traits?.profession);
  if(!j||skillLevel(m,j.skill)<=skillLevel(a,j.skill)||!(a.traits?.family?.includes(m.id)||scores(s,m.id,a.id)>=5))return null;
  const md=mentorSupport?{food:1,water:1,coin:Math.floor(j.daily.coin/2)}:null;
@@ -240,8 +242,8 @@ export function completeSociety(s,aid,x,context){
   if(!found.length&&!['mentor','governor','family'].includes(x.role)&&namedCount(s,a.site)<8){const key='resident-'+a.site+'-'+x.role;const b=identify(s,a.region,x.role,key,{siteId:a.site,extra:{[professions[x.role]??'study']:2}});if(b)found=[b];}
   for(const b of found)contact(s,a,b);return done(s,a,'sought',{role:x.role,matches:found.map(b=>({id:b.id,name:b.name,profession:b.traits.profession,rank:b.rank}))});
  }
- case 'talk':{const b=local(s,a,x.target);contact(s,a,b);contact(s,b,a);if(s.admissions)observeSocialConversation(s,a,b,x.topic);const training=apprenticeship(s,a,b),offer=offerFor(s,a,b.traits?.profession);
-  return done(s,a,'talked',{target:b.id,topic:x.topic.trim(),observedGoals:!isControlledActor(s,b.id)&&scores(s,a.id,b.id)>=5?(b.goals??[]).slice(0,1):[],profession:b.traits.profession,advice:{localJob:offer,apprenticeship:training,sectOpportunities:visibleDutyOffers(s,a.id).filter(o=>o.mentor===b.id),market:localOpportunities(s,a.id).market?.prices,waterAccess:localOpportunities(s,a.id).waterAccess},scope:'Actual available local opportunities, not invented advice or hidden truths'});}
+ case 'talk':{const b=local(s,a,x.target);contact(s,a,b);contact(s,b,a);if(s.admissions)observeSocialConversation(s,a,b,x.topic);if(npcAmbitionsEnabled(s)&&!isControlledActor(s,aid)&&context.requestId?.startsWith(s.society.npcAmbitions.prefix))return done(s,a,'talked',{target:b.id,topic:x.topic.trim(),public:false,audience:[a.id,b.id],scope:'Actual local NPC conversation'});const training=apprenticeship(s,a,b),offer=offerFor(s,a,b.traits?.profession);
+  return done(s,a,'talked',{target:b.id,topic:x.topic.trim(),observedGoals:!isControlledActor(s,b.id)&&scores(s,a.id,b.id)>=5?(reportNPCAmbition(s,b.id)?[reportNPCAmbition(s,b.id)]:(b.goals??[]).slice(0,1)):[],profession:b.traits.profession,advice:{localJob:offer,apprenticeship:training,sectOpportunities:visibleDutyOffers(s,a.id).filter(o=>o.mentor===b.id),market:localOpportunities(s,a.id).market?.prices,waterAccess:localOpportunities(s,a.id).waterAccess},scope:'Actual available local opportunities, not invented advice or hidden truths'});}
 
  case 'study':{
   if(p.mentor){const b=local(s,a,p.mentor);if(!move(a.inventory,b.inventory,'coin',1))return interrupt(s,a,x,'Pagamento indisponível');relation(s,a.id,b.id,2);}
@@ -352,7 +354,7 @@ function monthly(s,t,pendingCustody){
   const cost=Math.max(1,Math.ceil(t.members.length/3));if(!spend(s,t.treasury,{materials:cost})){for(const k of Object.keys(t.siteInfluence))t.siteInfluence[k]=Math.max(0,t.siteInfluence[k]-3);for(const l of Object.values(s.locality.sites))if(l.sectController===t.id&&(t.siteInfluence[l.id]??0)<20)l.sectController=null;}
   // Voluntary teaching transfers a real material/essence reserve to a present, non-player disciple.
   const m=alive(s,t.leader),student=t.members.map(k=>alive(s,k)).find(a=>a&&a.id!==t.leader&&!isControlledActor(s,a.id)&&a.site===t.site&&a.rank<m?.rank);
-  if(student&&t.treasury.essence>0&&m&&m.site===t.site&&!dutyMentors(s).has(m.id)&&skillLevel(student,'cultivation')<skillLevel(m,'cultivation')){spend(s,t.treasury,{essence:1});student.skills.cultivation++;relation(s,m.id,student.id,1);}
+  if(!npcAmbitionsEnabled(s)&&student&&t.treasury.essence>0&&m&&m.site===t.site&&!dutyMentors(s).has(m.id)&&skillLevel(student,'cultivation')<skillLevel(m,'cultivation')){spend(s,t.treasury,{essence:1});student.skills.cultivation++;relation(s,m.id,student.id,1);}
   addEvent(s,'sect-decision',{region:t.region,institution:t.id,policy:'maintenance-and-teaching'});
  }
 }
@@ -451,13 +453,13 @@ function advanceContracts(s){
  return occupied;
 }
 function npcChoices(s,occupied){
- const admissionBusy=admissionOccupiedPeople(s,s.day);
+ const admissionBusy=admissionOccupiedPeople(s,s.day),ambitions=npcAmbitionsEnabled(s),leaders=ambitions?new Set(Object.values(s.society.institutions).filter(t=>t.status==='active').map(t=>t.leader)):null;
  for(const a of Object.values(s.actors)){
-  if(!a.alive||isControlledActor(s,a.id)||a.travel||occupied.has(a.id)||admissionBusy.has(a.id)||age(s,a)<12)continue;
+  if(!a.alive||isControlledActor(s,a.id)||a.travel||occupied.has(a.id)||a.traits.clanDutyDay===s.day||admissionBusy.has(a.id)||age(s,a)<12)continue;
   const site=siteFor(s,a);if(!site)continue;
   if(a.energy<20){if(!a.traits.foodMissed&&!a.traits.waterMissed)a.energy=Math.min(a.maxEnergy,a.energy+2);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
   if(a.inventory.food>=3&&a.inventory.water>=3&&a.inventory.coin>=10&&s.day%7!==0)continue;
-  const declared=a.traits.profession,offer=offerFor(s,a,declared)??(['mentor','governor','teacher'].includes(declared)?null:offerFor(s,a,'gatherer'));
+  const declared=a.traits.profession,primary=offerFor(s,a,declared),hasAmbition=ambitions&&s.society.npcAmbitions.people[a.id]&&!leaders.has(a.id),secondary=!primary&&hasAmbition?['artisan','farmer','gatherer','worker'].map(k=>offerFor(s,a,k)).filter(Boolean).sort((u,v)=>v.daily.coin-u.daily.coin)[0]:null,offer=primary??secondary??(['mentor','governor','teacher'].includes(declared)?null:offerFor(s,a,'gatherer'));
   if(!offer)continue;const d=offer.daily;
   if(!int(a.inventory.food,0,Number.MAX_SAFE_INTEGER-d.food)||!int(a.inventory.water,0,Number.MAX_SAFE_INTEGER-d.water)||!int(a.inventory.coin,0,Number.MAX_SAFE_INTEGER-d.coin))continue;
   move(site.stock,a.inventory,'food',d.food);move(site.stock,a.inventory,'water',d.water);move(site.stock,a.inventory,'coin',d.coin);
@@ -466,25 +468,29 @@ function npcChoices(s,occupied){
   a.energy--;a.traits.workDays=(a.traits.workDays??0)+1;a.traits.lastChoice={day:s.day,kind:'work-for-subsistence',profession:offer.profession,coin:d.coin,food:d.food,water:d.water,output};s.society.metrics.npcWorkDays++;
  }
 }
-export function tickSociety(s,days=1,{deferLocality=false,protectedNPCs=[]}={}){
+// Actual market settlement for an NPC's completed procurement day. Unlike
+// controller purchase actions this happens after today's own needs; the
+// rations remain physically in inventory for future days.
+function settleNPCpurchase(s,aid,x){const a=alive(s,aid),q=a&&quotePurchase(s,a,x);if(!q?.ok)return fail(q?.reason??'Morador indisponível');const site=siteFor(s,a);if(!move(a.inventory,site.stock,'coin',q.costs.coin))throw Error('NPC market quote changed');for(const [k,n]of Object.entries(q.goods))if(!move(site.stock,a.inventory,k,n))throw Error('NPC market goods changed');return done(s,a,'npc-procured',{goods:structuredClone(q.goods),coin:q.costs.coin,forFutureDays:true});}
+export function tickSociety(s,days=1,{deferLocality=false,protectedNPCs=[],futureNPCs}={}){
  if(!s.society?.initialized)initSociety(s);if(s.society.lastTick>=s.day)return s;
  s.society.lastTick=s.day;estates(s);let macroChanged=false,pendingCustody=null;for(const c of Object.values(s.society.cargo))if(transitCustody(s,c))macroChanged=true;
  for(const t of Object.values(s.society.institutions)){if(t.status!=='active')continue;succession(s,t);if(t.status!=='active')continue;
   for(const k of t.members){const a=s.actors[k];if(a&&!a.alive&&a.faction===t.id){a.formerFaction=t.id;a.faction=null;}}
   t.members=t.members.filter(k=>alive(s,k));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
   if(s.day-t.lastMaintenance>=30){if(t.kind==='polity'&&!pendingCustody)pendingCustody=new Set(Object.values(s.society.cargo).map(c=>cargoKey(c.institution,c.from,c.to,c.resource)));monthly(s,t,pendingCustody);if(t.kind==='polity')macroChanged=true;}}
- for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);for(const id of protectedNPCs)occupied.add(id);npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
+ for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);for(const id of protectedNPCs)occupied.add(id);if(npcAmbitionsEnabled(s)){for(const id of admissionOccupiedPeople(s,s.day))occupied.add(id);for(const p of Object.values(s.civic?.petitions??{})){const o=s.actors[p.official],a=s.actors[p.applicant];if(p.status==='offered'&&o?.alive&&a?.alive&&!o.travel&&!a.travel&&o.site===a.site&&!npcAmbitionBusy(s,o.id))occupied.add(o.id);}npcChoices(s,tickNPCambitions(s,occupied,{prepare:prepareSociety,complete:completeSociety,purchase:settleNPCpurchase},futureNPCs));}else npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
  s.society.metrics.named=Object.keys(s.actors).length;return s;
 }
 export function householdTransfers(s,aid,fromDay=s.day,toDay=s.day){return s.events.filter(e=>e.kind==='family-ration'&&e.day>=fromDay&&e.day<=toDay&&(e.from===aid||e.to===aid)).map(e=>({day:e.day,from:e.from,to:e.to,resource:e.resource,amount:e.amount}));}
 export function projectSociety(s,aid){
- const a=s.actors[aid],ss=s.society;if(!a||!ss?.initialized)return null;
- return {age:age(s,a),rank:a.rank,cultivation:structuredClone(a.cultivation??{}),membership:a.faction??null,household:{members:visibleKin(s,aid).map(k=>({id:k,name:s.actors[k]?.name??k,local:s.actors[k]?.alive&&s.actors[k]?.site===a.site&&!s.actors[k]?.travel})),policy:'Explicit local household support; donor and receiver policies govern future transfers',enabled:a.traits.familySupport===true,share:a.traits.shareRations===true,recentTransfers:householdTransfers(s,aid,Math.max(0,s.day-7),s.day)},professional:projectProfessional(s,aid),opportunities:{...localOpportunities(s,aid),sectDuties:visibleDutyOffers(s,aid),...(livelihoodEnabled(s)?{sectRecovery:projectLivelihood(s,aid)}:{})},contacts:structuredClone(ss.contacts[aid]??{}),localPeople:a.travel?[]:Object.values(s.actors).filter(b=>b.id!==aid&&b.alive&&!b.travel&&sameSite(s,a,b)).map(b=>({id:b.id,name:b.name,role:b.traits.profession,rank:b.rank,relation:scores(s,aid,b.id)})),
+ const a=s.actors[aid],ss=s.society;if(!a||!ss?.initialized)return null;const former=projectOwnNPCAmbitions(s,aid);
+ return {...(former?{ownFormerAmbitions:former}:{}),age:age(s,a),rank:a.rank,cultivation:structuredClone(a.cultivation??{}),membership:a.faction??null,household:{members:visibleKin(s,aid).map(k=>({id:k,name:s.actors[k]?.name??k,local:s.actors[k]?.alive&&s.actors[k]?.site===a.site&&!s.actors[k]?.travel})),policy:'Explicit local household support; donor and receiver policies govern future transfers',enabled:a.traits.familySupport===true,share:a.traits.shareRations===true,recentTransfers:householdTransfers(s,aid,Math.max(0,s.day-7),s.day)},professional:projectProfessional(s,aid),opportunities:{...localOpportunities(s,aid),sectDuties:visibleDutyOffers(s,aid),...(livelihoodEnabled(s)?{sectRecovery:projectLivelihood(s,aid)}:{})},contacts:structuredClone(ss.contacts[aid]??{}),localPeople:a.travel?[]:Object.values(s.actors).filter(b=>b.id!==aid&&b.alive&&!b.travel&&sameSite(s,a,b)).map(b=>({id:b.id,name:b.name,role:b.traits.profession,rank:b.rank,relation:scores(s,aid,b.id)})),
   institutions:Object.values(ss.institutions).filter(t=>!a.travel&&t.site===a.site||t.members.includes(aid)).map(t=>s.admissions&&(a.travel||t.site!==a.site)?{id:t.id,name:t.name,kind:t.kind,region:t.region,site:t.site,notice:'Identidade conhecida; tesouraria, liderança, membros e influência exigem inspeção ou relato recebido.'}:({id:t.id,name:t.name,kind:t.kind,region:t.region,site:t.site,leader:t.leader,status:t.status,members:t.members.length,...(t.members.includes(aid)?{treasury:structuredClone(t.treasury),influence:structuredClone(t.influence),siteInfluence:structuredClone(t.siteInfluence)}:{})})),
   contracts:Object.values(ss.contracts).filter(c=>c.owner===aid||c.worker===aid).map(c=>({id:c.id,owner:c.owner,worker:c.worker,site:c.site,days:c.days,worked:c.worked,status:c.status,escrow:structuredClone(c.escrow),output:structuredClone(c.output)})),relationshipMemory:structuredClone(Object.fromEntries(Object.entries(ss.relationshipMemory).filter(([k])=>k.startsWith(aid+':')))),mail:Object.values(ss.messages).filter(m=>m.from===aid||m.to===aid&&m.status==='delivered').map(m=>({id:m.id,from:m.from,to:m.to,text:m.text,...(m.from===aid?{status:'dispatched'}:{status:'received',deliveredAt:m.deliveredAt})}))};
 }
 export function interruptFor(s,aid){return Object.values(s.society?.messages??{}).filter(m=>m.to===aid&&m.status==='delivered'&&m.deliveredAt===s.day).map(m=>({kind:'addressed-message',id:m.id,from:m.from,day:m.deliveredAt}));}
-export function validateSociety(s){if(!validateSectDuties(s)||!validateProfessional(s)||!validateLivelihood(s))return false;if(s.society?.apprenticeshipMentorDay!==undefined&&(!rec(s.society.apprenticeshipMentorDay)||Object.entries(s.society.apprenticeshipMentorDay).some(([k,v])=>!s.actors[k]||!int(v,0,s.day))))return false;const occupiedEnterprise=enterpriseWorkers(s);if(Object.values(s.society?.contracts??{}).some(c=>c.status==='active'&&occupiedEnterprise.has(c.worker)))return false;
+export function validateSociety(s){if(!validateNPCambitions(s)||!validateSectDuties(s)||!validateProfessional(s)||!validateLivelihood(s))return false;if(s.society?.apprenticeshipMentorDay!==undefined&&(!rec(s.society.apprenticeshipMentorDay)||Object.entries(s.society.apprenticeshipMentorDay).some(([k,v])=>!s.actors[k]||!int(v,0,s.day))))return false;const occupiedEnterprise=enterpriseWorkers(s);if(Object.values(s.society?.contracts??{}).some(c=>c.status==='active'&&occupiedEnterprise.has(c.worker)))return false;
  const z=s.society;if(!z?.initialized||!rec(z.institutions)||!rec(z.messages)||!rec(z.workContracts??{})||!rec(z.purchases??{})||!rec(z.contracts)||!rec(z.relationshipMemory)||!rec(z.cargo)||!rec(z.households)||!rec(z.contacts)||!int(z.lastTick,0,s.day)||!int(z.sequence))return false;
  for(const [id,t] of Object.entries(z.institutions)){if(id!==t.id||!s.regions[t.region]||!s.locality.sites[t.site]||!s.polities[t.polity]||!['sect','polity'].includes(t.kind)||!['active','dissolved'].includes(t.status)||!Array.isArray(t.members)||new Set(t.members).size!==t.members.length||!R.every(k=>int(t.treasury[k]))||t.status==='active'&&(!t.members.includes(t.leader)||!s.actors[t.leader]))return false;for(const k of t.members)if(!s.actors[k])return false;for(const [r,v] of Object.entries(t.influence))if(!s.regions[r]||!int(v,0,100))return false;}
  for(const c of Object.values(z.purchases??{})){if(!s.actors[c.actor]||!s.regions[c.region]||!s.locality.sites[c.site]||!int(c.startDay,0,s.day)||!int(c.day,c.startDay+1,s.day)||!rec(c.goods)||Object.entries(c.goods).some(([k,n])=>!['food','water','materials','essence'].includes(k)||!int(n,1,1000))||!int(c.coin)||typeof c.success!=='boolean')return false;if(!c.success&&(c.coin!==0||Object.keys(c.goods).length))return false;}
