@@ -14,7 +14,8 @@
     "test:sim:browser": "node tests/simulator-browser.mjs",
     "stress:sim": "node tests/simulator-world-stress.mjs",
     "play": "node game/play.mjs",
-    "test:rpg": "node --test --test-concurrency=2 game/session.test.mjs game/play.test.mjs game/store.test.mjs game/engine/*.test.mjs"
+    "test:rpg": "node --test --test-concurrency=2 game/session.test.mjs game/play.test.mjs game/store.test.mjs game/serialization.test.mjs game/engine/*.test.mjs",
+    "bench:rpg:era": "node game/bench-era.mjs"
   },
   "engines": {
     "node": ">=22"
