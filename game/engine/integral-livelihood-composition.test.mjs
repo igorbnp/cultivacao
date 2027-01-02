@@ -50,3 +50,15 @@ test('real CLI recovery preview and confirmation on old8 save, persisted schema1
  const reader=new DatabaseSync(db,{readOnly:true});const saved=JSON.parse(reader.prepare('SELECT state FROM campaign WHERE id=1').get().state);reader.close();assert.deepEqual(saved.journal.slice(0,g.summary().revision),g.save().journal);assert.ok(saved.journal.slice(g.summary().revision).every(r=>r.actionSchema===13));assert.equal(saved.revision,g.summary().revision+2);
  }finally{fs.rmSync(d,{recursive:true,force:true});}
 });
+
+test('rehashed orphan recovery/authority and own outcome provenance rejected in schema9 and schema13',()=>{
+ for(const ruleset of ['integrated-livelihood-v1','dynasty-livelihood-v1']){
+  const g=createCampaign({world:fixture(),prologueYears:0,ruleset}),d=driver(g,'source-'+ruleset);d.run('q',{...service(g),days:6});d.run('q',{kind:'sect-recovery',days:3});const genuine=g.save(),key=Object.keys(genuine.world.society.sectRecovery.runs)[0];assert.equal(createCampaign({saveJSON:g.saveJSON()}).saveJSON(),g.saveJSON());
+  const bad=structuredClone(genuine),run=bad.world.society.sectRecovery.runs[key];delete bad.world.society.sectRecovery.runs[key];run.id='"invented-request"';bad.world.society.sectRecovery.runs[run.id]=run;assert.throws(()=>createCampaign({save:rehashLast(bad)}),/Invalid/);
+  const fake=structuredClone(genuine);fake.outcomes.q.push({...fake.outcomes.q.at(-1),requestId:'invented-outcome'});assert.throws(()=>createCampaign({save:rehashLast(fake)}),/Invalid/);
+  const noRun=structuredClone(genuine);delete noRun.world.society.sectRecovery.runs[key];assert.throws(()=>createCampaign({save:rehashLast(noRun)}),/Invalid/);
+  const altered=structuredClone(genuine);altered.world.society.sectRecovery.runs[key].spentCoin++;assert.throws(()=>createCampaign({save:rehashLast(altered)}),/Invalid/);
+  const extra=structuredClone(genuine),z=extra.world.society.sectRecovery;z.sequence=1;z.authorizations['recovery-authorization-1']={id:'recovery-authorization-1',actor:'q',leader:mentor,sect,site:genuine.world.actors.q.site,maxDays:1,issuedAt:genuine.world.day,expires:genuine.world.day+7,status:'offered',run:null};assert.throws(()=>createCampaign({save:rehashLast(extra)}),/Invalid/);
+  const missing=structuredClone(genuine);missing.outcomes.q.pop();assert.throws(()=>createCampaign({save:rehashLast(missing)}),/Invalid/);
+ }
+});

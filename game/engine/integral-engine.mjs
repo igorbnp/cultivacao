@@ -214,8 +214,54 @@ function validDynastyJournal(st){
   return true;
  }catch{return false;}
 }
+/** Structural source consistency for the livelihood ledger. Hashes are not
+ * authentication against a database owner; no orphan custody can present itself
+ * as a witnessed decision. Recovery is never a routine child. */
+function validLivelihoodJournal(st){
+ if(!livelihoodEnabled(st.world))return true;
+ try{
+  const sources=new Map(),outcomes=new Map(),pending=new Map();
+  for(const r of st.journal){if(sources.has(r.requestId))return false;sources.set(r.requestId,r);}
+  for(const slot of IDs){
+   for(const o of st.outcomes[slot]){
+    const r=sources.get(o.requestId),actualSlot=recordHasDynasty(r)?r.slot:r?.actor,actualActor=r?.action.kind==='continue-lineage'?r.action.target:r?.actor;
+    if(!r||actualSlot!==slot||actualActor!==o.actor||r.action.kind!==o.kind||outcomes.has(o.requestId)||!integer(o.endDay,0,st.world.day))return false;
+    if(recordHasLivelihood(r)&&(o.startDay!==r.receipt?.queued?.startDay||!integer(o.endDay,o.startDay,st.world.day)||typeof o.ok!=='boolean'||o.ok&&!rec(o.result)))return false;
+    outcomes.set(o.requestId,o);
+   }
+   const p=st.pending[slot];if(p){
+    const r=sources.get(p.requestId);
+    if(!r||!recordHasLivelihood(r)||(recordHasDynasty(r)?r.slot:r.actor)!==slot||r.actor!==p.actor||!eq(r.action,p.action)||r.receipt?.queued?.startDay!==p.startDay||pending.has(p.requestId)||outcomes.has(p.requestId))return false;
+    pending.set(p.requestId,p);
+   }
+  }
+  const z=st.world.society.sectRecovery??{runs:{},authorizations:{}},usedRuns=new Set(),usedAuth=new Set();let lastDay=0;
+  for(const r of st.journal){
+   if(!recordHasLivelihood(r))continue;
+   const a=r.action,receipt=r.receipt,q=receipt?.queued,meta=isLineageAction(a),own=receipt?.completedOwn,out=outcomes.get(r.requestId),p=pending.get(r.requestId);
+   if(!integer(receipt?.day,lastDay,st.world.day)||!rec(q)||!integer(q.startDay,0,receipt.day)||!integer(q.duration,meta?0:1,meta?0:36500)||!keys(q,a.kind==='routine'?['kind','duration','startDay','plannedSteps','estimatedMaxDays']:['kind','duration','startDay'])||!Array.isArray(own)||own.length>1||!!out===!!p||own.length===1&&(!out||!eq(own[0],out)))return false;
+   lastDay=receipt.day;
+   if(a.kind==='sect-recovery'){
+    const key=JSON.stringify(r.requestId),run=z.runs[key],v=out?.result;
+    if(q.duration!==a.days)return false;
+    if(run){
+     if(run.actor!==r.actor||run.startDay!==q.startDay||run.duration!==q.duration||run.authorization!==(a.authorization??null)||!!run.authorization!==(run.decision==='explicit-player')||(run.decision==='self-authority')!==(run.actor===run.leader)||run.closed!==!!out||run.lastDay>st.world.day)return false;
+     if(out&&(!out.ok||!['sect-recovered','sect-recovery-partial'].includes(v?.type)||v.sect!==run.sect||v.leader!==run.leader||v.days!==run.days||v.plannedDays!==run.duration||v.treasurySpend!==run.spentCoin||v.studyCreditChange!==0||!eq(v.provided,run.provided)||!eq(v.purchased,run.purchased)||out.endDay<run.lastDay||v.type==='sect-recovered'&&(run.days!==run.duration||v.reason!==null)))return false;
+     if(p&&(p.duration!==run.duration||p.prepared?.sect!==run.sect||p.prepared?.site!==run.site||p.prepared?.leader!==run.leader||p.dueDay!==q.startDay+q.duration))return false;
+     usedRuns.add(key);
+    }else if(out?.ok&&(!v||v.type!=='sect-recovery-partial'||v.days!==0||v.plannedDays!==a.days||v.treasurySpend!==0||v.studyCreditChange!==0||!eq(v.provided,{food:0,water:0})||!eq(v.purchased,{food:0,water:0})))return false;
+   }
+   if(a.kind==='authorize-sect-recovery'&&out?.ok){
+    const v=out.result,o=z.authorizations[v?.authorization];
+    if(q.duration!==1||v?.type!=='recovery-authorized'||!o||usedAuth.has(o.id)||o.leader!==r.actor||o.actor!==a.target||o.maxDays!==a.days||o.issuedAt!==out.endDay||o.expires!==v.expires||o.expires!==o.issuedAt+7||v.actor!==a.target||v.days!==a.days)return false;
+    usedAuth.add(o.id);
+   }
+  }
+  return usedRuns.size===Object.keys(z.runs).length&&usedAuth.size===Object.keys(z.authorizations).length&&(z.sequence??0)===usedAuth.size&&Object.keys(z.authorizations).every(k=>/^recovery-authorization-[1-9][0-9]*$/.test(k)&&integer(Number(k.slice('recovery-authorization-'.length)),1,usedAuth.size));
+ }catch{return false;}
+}
 function validState(st){
- if(!rec(st)||st.version!==4||!integer(st.revision)||!integer(st.prologueYears,0,100)||!Array.isArray(st.journal)||st.revision!==st.journal.length||validateWorld(st.world)!==true||validateLocality(st.world)!==true||validateSociety(st.world)!==true||validateProgression(st.world)!==true||validateEnterprise(st.world)!==true||validateTechnique(st.world)!==true||validateGather(st.world)!==true||validateGenre(st.world)!==true||validateAdmissions(st.world)!==true||validateSocialContinuity(st.world)!==true||validateLogistics(st.world)!==true||validateGovernance(st.world)!==true||validateControlSlots(st.world,st.revision)!==true||!validDynastyJournal(st))return false;
+ if(!rec(st)||st.version!==4||!integer(st.revision)||!integer(st.prologueYears,0,100)||!Array.isArray(st.journal)||st.revision!==st.journal.length||validateWorld(st.world)!==true||validateLocality(st.world)!==true||validateSociety(st.world)!==true||validateProgression(st.world)!==true||validateEnterprise(st.world)!==true||validateTechnique(st.world)!==true||validateGather(st.world)!==true||validateGenre(st.world)!==true||validateAdmissions(st.world)!==true||validateSocialContinuity(st.world)!==true||validateLogistics(st.world)!==true||validateGovernance(st.world)!==true||validateControlSlots(st.world,st.revision)!==true||!validDynastyJournal(st)||!validLivelihoodJournal(st))return false;
  return IDs.every(k=>{const aid=actorForSlot(st.world,k);return st.world.actors[aid]&&Array.isArray(st.outcomes[k])&&pendingValid(st.pending[k],aid,st.world.day);});
 }
 function check(st){
