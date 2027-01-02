@@ -187,3 +187,7 @@ repetir flags. Campanhas antigas conservam integralmente o seu histórico.
 Como líder de seita, encontre o local e preste serviço real de sua bolsa: `prestar serviço cívico com 5 materiais`. Duas datas e dez unidades são evidência mínima de boa-fé local, não de domínio da população. Em seguida compareça ao conselho competente e use `pedir mandato para ID-DO-SITIO por 30 dias`. `ver mandatos` lista apenas serviços e pedidos conhecidos. Consentimento do representante é necessário. Em posto autorizado, pode retirar uma alocação limitada no conselho (`solicitar auxílio de 5 materiais no mandato petition-3`) e transportá-la ao sítio para `entregar comissão de 5 materiais no mandato petition-3`. Ações têm prévia e confirmação; o desfecho depende do mundo. Mandato tem validade, revogação e responsabilidade por estoque. Não permite cobrar tributo, controlar população ou conquistar região.
 
 Os detalhes de integração e limites estão em `CIVIC-CONTRACT.md`.
+
+### Clãs poderosos e administração territorial
+
+O cenário qualificado de rivalidade tem clãs estabelecidos com dois milhões de afiliados anônimos e 10.240 pessoas nomeadas por clã, 32 pavilhões e licenças de serviço; isso não é uma trajetória já conquistada nem propriedade de toda população. Gerar sem sobrescrever com `node game/create-clan-scenario.mjs /caminho/novo.json 10240`, importar com `--new --import-from /caminho/novo.json --modo rival`. `ver clã` mostra relatórios datados; custos, comida e salário são materiais. Consulte CLANS-CONTRACT.md e CLANS-ECONOMY-NEXT.md para limites e provas.
