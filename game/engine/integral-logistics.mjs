@@ -1,3 +1,4 @@
+import {geopoliticalDepartureBlocked,geopoliticalDepartureOrder,localRestriction} from './integral-geopolitical-logistics.mjs';
 import {addResource} from './integral-wide-ledger.mjs';
 import {wasControlledActor} from './integral-controller-slots.mjs';
 /**
@@ -88,6 +89,7 @@ export function prepareLogisticsTravel(s,aid,x){
  const calendar=passageCalendar(s,g),site=siteFor(s,a),fee=toll(s,g);
  if(!gateAwakened(s,g.id))return fail('Portal dormente; requer despertar autorizado.');
  if(!calendar.open||!g.open)return fail('Passagem fechada; consulte o calendário local.');
+ if(geopoliticalDepartureBlocked(s,{route:g,fromRegion:a.region}))return fail('Partida restringida por ordem pública local vigente.');
  if(!gatePermission(s,a))return fail('Passagem exige formação, qualificação e experiência compatíveis com o mundo.');
  if(a.inventory.food<g.days||a.inventory.water<g.days)return fail('A travessia exige provisões diárias suficientes.');
  if(Object.entries(fee).some(([k,n])=>a.inventory[k]<n)||site.stock.coin+fee.coin>site.capacity.coin)return fail('Taxa ou combustível da passagem indisponível.');
@@ -101,7 +103,7 @@ export function beginLogisticsTravel(s,aid,pre){
  // Called on a cloned candidate immediately AFTER engine has set a.travel.
  if(!s.logistics||!gateRoute(g)||!gateAwakened(s,g.id)||!g.open||!passageCalendar(s,g).open||!site||!a.travel||
  a.travel.routeId!==g.id||a.travel.fromSite!==site.id||a.site!==pre.fromSite||pre.gatePassage?.departedAt!==s.day||
- !gatePermission(s,a)||a.inventory.food<g.days||a.inventory.water<g.days||occupied(s,g.id,site.id)>2||
+ geopoliticalDepartureBlocked(s,{route:g,fromRegion:a.region})||!gatePermission(s,a)||a.inventory.food<g.days||a.inventory.water<g.days||occupied(s,g.id,site.id)>2||
  pre.gatePassage.arrivesAt!==s.day+g.days||Object.entries(actual).some(([k,n])=>pre.gatePassage.fee[k]!==n||a.inventory[k]<n)||
  site.stock.coin+actual.coin>site.capacity.coin)throw Error('Gate entry is no longer available.');
  a.inventory.coin-=actual.coin;add(site.stock,'coin',actual.coin);
@@ -237,7 +239,8 @@ export function completeLogistics(s,aid,x,ctx){
  notice(s,'courier-dispatched',j,a);
  return ok({type:'courier-dispatched',job,shipTo:p.address,cargo:clone(p.cargo),posting:p.coin,gateFuel:p.fuel,nominalDays:p.estimatedDays,deadline:j.deadline});
 }
-function openEdge(s,e){
+function openEdge(s,e,j=null){
+ if(geopoliticalDepartureBlocked(s,{route:e.route,fromSite:e.from,mode:'courier'})||j&&resources.some(resource=>j.cargo?.[resource]>0&&geopoliticalDepartureBlocked(s,{route:e.route,fromSite:e.from,mode:'courier-cargo',resource})))return false;
  if(e.kind==='macro'){
   const r=s.routes[e.route];
   if(!r||!r.open||r.days!==e.days||gateRoute(r)!==e.gate)return false;
@@ -274,7 +277,7 @@ function tickJob(s,j){
  if(j.index===j.path.length){if(s.day>j.deadline)hold(s,j);else finishJob(s,j);return;}
  if(s.day>=j.deadline){hold(s,j);return;}
  const e=j.path[j.index];
- if(!openEdge(s,e)||e.gate&&occupied(s,e.route,e.from)>=2){j.nextDay=s.day+1;return;}
+ if(!openEdge(s,e,j)||e.gate&&occupied(s,e.route,e.from)>=2){j.nextDay=s.day+1;return;}
  if(e.gate){const fuel=toll(s,s.routes[e.route]).essence;if(j.fuel<fuel)throw Error('Gate fuel custody mismatch');j.fuel-=fuel;addResource(s,'consumed','essence',fuel);}
  j.enteredAt=s.day;j.nextDay=s.day+e.days;j.status='in-flight';
 }
@@ -296,7 +299,7 @@ export function projectLogistics(s,aid){
  const a=s.actors[aid];
  if(!s.logistics)return null;
  const gates=gateAt(s,a).map(r=>({
-  id:r.id,to:hubSiteId(r.from===a.region?r.to:r.from),nominalDays:r.days,awakened:gateAwakened(s,r.id),open:r.open,calendar:passageCalendar(s,r),fee:toll(s,r),
+  id:r.id,to:hubSiteId(r.from===a.region?r.to:r.from),nominalDays:r.days,awakened:gateAwakened(s,r.id),open:r.open&&!geopoliticalDepartureBlocked(s,{route:r,fromRegion:a.region}),...(geopoliticalDepartureOrder(s,{route:r,fromRegion:a.region})?{restriction:localRestriction(s,geopoliticalDepartureOrder(s,{route:r,fromRegion:a.region}))}:{}),calendar:passageCalendar(s,r),fee:toll(s,r),
   requirements:genre(s)==='xuanhuan'?'Rank 1, ofício 2, veio local observado':'16 anos, estágio 1, cultivo 2',
   qualified:gatePermission(s,a)
  }));

@@ -1,5 +1,6 @@
 // Rendering is read-only: no prose below invents NPC speech, intent, or effects.
 import {knownName} from './master-narrative.mjs';
+import {geoSceneHint,geoObservation,geoActionLabel,geoOutcome,geoPreviewText,restrictionText,rivalryObservation} from './geopolitical-presentation.mjs';
 const resourceNames={food:'comida',water:'água',coin:'moedas',materials:'materiais',essence:'essência'};
 const resourceLine=inventory=>Object.entries(inventory??{}).map(([kind,n])=>`${resourceNames[kind]??kind}: ${n}`).join(' | ');
 const stripControls=s=>s.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu,' ');
@@ -25,14 +26,14 @@ export function scene(v,{compact=false}={}){
   }
   const houseDuty=(v.society?.opportunities?.sectDuties??[]).find(d=>d.member&&d.culturalPractice);if(houseDuty)lines.push(row('Prática da casa: '+houseDuty.culturalPractice.reason+' Currículo: '+houseDuty.culturalPractice.skill+'. Use "ver deveres".'));
   const recovery=v.society?.opportunities?.sectRecovery;if(recovery?.entitlement)lines.push(row('Recuperação da casa: '+recovery.entitlement.remaining+' dia(s) adquiridos; atualmente '+recovery.maxDays+' disponível(is). '+(recovery.eligible?'Digite "pedir recuperação por N dias".':recovery.reason??'')));
-  if(compact)return lines.join('\n')+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
+  if(compact)return lines.join('\n')+geoSceneHint(v)+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
   const near=(v.society?.localPeople??w.actors??[]).map(n=>`  ${n.name} [${n.id}] — ${jobName(n.role??n.profession)}; vínculo ${n.relation??'desconhecido'}`);
   const work=(v.society?.opportunities?.jobs??[]).map(j=>`  ${jobName(j.profession)} — ${j.daily?.coin??j.coinWage} moedas/dia, ${j.daily?.food??0} comida, ${j.daily?.water??0} água.`);
   const apprentice=(v.society?.opportunities?.apprenticeships??[]).map(j=>`  ${j.name} [${j.mentor}] — ${j.skill}; experiência ${j.progress}/${j.neededDays} dias.`);
-  const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to}] — ${r.days} dia(s).`);
+  const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to} | rota ${r.id??'não identificada'}] — ${r.days} dia(s).`+restrictionText(r));
   const institutions=(v.society?.institutions??[]).map(i=>`  ${i.name??i.id} [${i.id}]`);
-  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.clans?'\nClãs e pavilhões: digite "ver clã".':'')+(v.regional?'\nCoordenação regional: digite "ver assentos regionais".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
+  return lines.join('\n')+geoSceneHint(v)+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.clans?'\nClãs e pavilhões: digite "ver clã".':'')+(v.regional?'\nCoordenação regional: digite "ver assentos regionais".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
@@ -40,8 +41,9 @@ export function journal(view){
 }
 export function outcome(o,view=null){
  const r=o.result??{}, interval=`Dia ${o.startDay}→${o.endDay}`, label=kindNames[o.kind]??o.kind;
- let desc;
+ let desc;const political=geoOutcome(r);
  if(!o.ok)desc='Não concluído: '+(o.reason??'motivo não registrado');
+ else if(political!==null)desc=political;
  else if(['worked','apprenticed','work-partial'].includes(r.type))desc=`${r.days}/${r.plannedDays} dias realizados. Salário: ${r.wage} moedas. Produção: ${r.production?.resource?String(r.production.amount)+' '+(resourceNames[r.production.resource]??r.production.resource):resourceLine(r.production)}.`+(r.type==='work-partial'?` Interrompido: ${r.reason??'motivo não registrado'}.`:'');
 
  else if(r.type==='talked'){
@@ -119,7 +121,8 @@ export function outcome(o,view=null){
  return row(`${interval} | ${label}: ${desc}`);
 }
 export function describeAction(x,view=null){
- const person=id=>knownName(view,id);
+ const person=id=>knownName(view,id),political=geoActionLabel(x,person);
+ if(political!==null)return political;
  switch(x.kind){
   case 'civic-service':return `Prestar serviço cívico com ${x.amount} de ${resourceNames[x.resource]??x.resource}`;
   case 'civic-petition':return `Pedir mandato no sítio ${x.site} por ${x.term} dias (depende de consentimento do conselho)`;
@@ -162,7 +165,7 @@ function observationText(r){
    const s=f['world.site'];lines.push(`Você observa ${s.name??s.id}. ${s.description??''}`);
  }
  if(Object.hasOwn(f,'world.actors'))lines.push('Pessoas visíveis: '+(f['world.actors'].map(a=>`${a.name} [${a.id}]`).join(', ')||'nenhuma'));
- if(Object.hasOwn(f,'world.routes'))lines.push('Caminhos conhecidos: '+(f['world.routes'].map(a=>`${a.name}, ${a.days} dia(s)`).join('; ')||'nenhum'));
+ if(Object.hasOwn(f,'world.routes'))lines.push('Caminhos conhecidos: '+(f['world.routes'].map(a=>`${a.name}, ${a.days} dia(s)`+restrictionText(a)).join('; ')||'nenhum'));
  if(Object.hasOwn(f,'world.actor')){
    const a=f['world.actor'];lines.push(`${a.name}: saúde ${a.hp}/${a.maxHp}, energia ${a.energy}/${a.maxEnergy}, nível ${a.rank}. ${resourceLine(a.inventory)}`);
  }
@@ -180,7 +183,9 @@ function observationText(r){
      if(c.ownRecovery)lines.push('Recuperação própria registrada: '+resourceLine(c.ownRecovery.goods)+'.');
    }
  }
- const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery']);
+ if(Object.hasOwn(f,'progression.contests'))lines.push(rivalryObservation(f['progression.contests']));
+ if(Object.hasOwn(f,'geopolitics'))lines.push(geoObservation(f.geopolitics,f['world.site']));
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests']);
  const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');
@@ -188,7 +193,7 @@ function observationText(r){
 export function result(r,view){
  switch(r.status){
   case 'observação': return `Observação${r.asOf?' do dia '+r.asOf.day+', revisão '+r.asOf.revision:''} — nenhum dia avançado.\n`+observationText(r);
-  case 'proposta': return 'Intenção proposta (não executada): '+describeAction(r.action,view)+'\nAção exata: '+stringify(r.action)+'\nPrevisão (não garantia): '+stringify(r.preview)+(r.plan?'\n'+formatPlan(r.plan,view):'')+'\nNecessidades diárias continuam; confirme '+r.confirmation+' ou :cancelar.';
+  case 'proposta': return 'Intenção proposta (não executada): '+describeAction(r.action,view)+geoPreviewText(r.action,r.preview)+'\nAção exata: '+stringify(r.action)+'\nPrevisão (não garantia): '+stringify(r.preview)+(r.plan?'\n'+formatPlan(r.plan,view):'')+'\nNecessidades diárias continuam; confirme '+r.confirmation+' ou :cancelar.';
   case 'salvo':case 'recuperado': {
     let out=`Decisão registrada no dia ${r.receipt.day}, revisão ${r.receipt.revision}.\n`;
     const recorded=[...(r.receipt.completedOwn??[]),...(view?.recentOutcomes??[])].filter(o=>o.requestId===r.requestId);
@@ -240,6 +245,18 @@ Você pode agir por texto, por exemplo:
   ver pactos / ver portais / ver correio / ver licenças de passagem
   mapear portal [ID local] / solicitar licença para portal [ID levantado]
   despertar portal [ID local] / viajar para [destino de caminho visível]
+  ver geopolítica / ver notícias políticas / ver credenciais
+  pedir credencial de visita para portal [ID levantado] pelo pavilhão [ID]
+  aceitar credencial [ID] / recusar credencial [ID] (autoridade competente)
+  inspecionar chegada [ID] / acolher chegada [ID] / monitorar ocorrência [ID]
+  responder à inspeção [ID] com cumprir|retirar-se|recusar
+  mediar ocorrência [ID] / protestar ocorrência [ID] (clã local licenciado)
+  restringir estrada [rota ID] por 30 dias devido à ocorrência [ID] (autoridade)
+  pedir audiência a [pessoa] sobre [ocorrência] por 30 dias oferecendo 30 moedas por 5 comida e 5 água
+  aceitar audiência [ID] / recusar audiência [ID] / encerrar audiência [ID]
+  ver desafios / propor rivalidade a [pessoa presente] em corpo
+  responder ao desafio [ID] com enfrentar|recuar (confronto pode ser fatal)
+  revogar restrição [ID] / enviar relato geopolítico [ID] para [pessoa conhecida] em até 365 dias
   investigar ruínas / ver mistérios / examinar rastro de [ID]
   entrevistar [pessoa local] sobre [ID] / testar hipótese [nome] no [ID]
   recuperar relíquia de [ID] (somente após confirmação e retorno físico)

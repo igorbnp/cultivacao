@@ -22,6 +22,11 @@ export function taskParticipants(s,x,p){
  case 'accept-instruction':add(s.technique?.offers[x.offer]?.teacher,'teacher');break;
  case 'propose-household':case 'plan-descendant':case 'propose-guardian':case 'share-memory':case 'tell-rumor':add(x.target,'interlocutor');break;
  case 'respond-household':case 'respond-descendant':case 'respond-guardian':add(s.society.continuity?.offers[x.offer]?.from,'interlocutor');break;
+ case 'geo-request-audience':add(p.host,'host','presence-check');break;
+ case 'geo-answer-audience':add(p.visitor,'visitor','presence-check');break;
+ case 'geo-request-credential':add(p.official,'origin-issuer');break;
+ case 'geo-answer-credential':add(p.applicant,'applicant','presence-check');break;
+ case 'geo-answer-border':add(p.official,'border-official');break;
  case 'regional-request-endorsement':add(p.resident,'constituency');break;
  case 'regional-propose-seat':add(p.official,'official');break;
  case 'regional-budget':case 'regional-return-budget':add(s.regional?.seats[p.seat]?.official,'official','presence-check');break;

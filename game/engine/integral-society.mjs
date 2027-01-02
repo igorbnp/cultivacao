@@ -1,3 +1,5 @@
+import {geoDecisionPeople} from './integral-geopolitics.mjs';
+import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
 import {clanDecisionPeople} from './integral-clans.mjs';
 import {regionalDecisionPeople} from './integral-regional.mjs';
 import {addResource} from './integral-wide-ledger.mjs';
@@ -330,7 +332,7 @@ const roadIndexes=new WeakMap();
 function directRoad(s,a,b){let idx=roadIndexes.get(s);if(!idx){idx=new Map();for(const r of Object.values(s.routes))if(r.kind==='road'){for(const k of [r.from+'>'+r.to,r.to+'>'+r.from]){if(!idx.has(k))idx.set(k,[]);idx.get(k).push(r);}}roadIndexes.set(s,idx);}return idx.get(a+'>'+b)?.find(r=>r.open)}
 const cargoKey=(institution,from,to,resource)=>institution+'|'+from+'|'+to+'|'+resource;
 function dispatchCustody(s,t,from,to,resource,amount,direction,pendingCustody){
- const route=directRoad(s,from,to),key=cargoKey(t.id,from,to,resource);if(!route||pendingCustody.has(key))return false;
+ const route=directRoad(s,from,to),key=cargoKey(t.id,from,to,resource);if(!route||geopoliticalDepartureBlocked(s,{route,fromRegion:from,mode:'institution',resource})||pendingCustody.has(key))return false;
  const source=direction==='levy'?s.regions[from].stock:t.treasury;if(!int(source[resource],amount))return false;
  source[resource]-=amount;const id='institution-cargo-'+(++s.society.sequence);
  s.society.cargo[id]={id,institution:t.id,from,to,resource,amount,routeId:route.id,departedAt:s.day,arrivesAt:s.day+route.days,direction};pendingCustody.add(key);
@@ -481,7 +483,7 @@ export function tickSociety(s,days=1,{deferLocality=false,protectedNPCs=[],futur
   for(const k of t.members){const a=s.actors[k];if(a&&!a.alive&&a.faction===t.id){a.formerFaction=t.id;a.faction=null;}}
   t.members=t.members.filter(k=>alive(s,k));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
   if(s.day-t.lastMaintenance>=30){if(t.kind==='polity'&&!pendingCustody)pendingCustody=new Set(Object.values(s.society.cargo).map(c=>cargoKey(c.institution,c.from,c.to,c.resource)));monthly(s,t,pendingCustody);if(t.kind==='polity')macroChanged=true;}}
- for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);if(s.regional){for(const id of [...clanDecisionPeople(s),...regionalDecisionPeople(s)])occupied.add(id);if(s.clans)for(const a of Object.values(s.actors))if(a.traits.clanDutyDay===s.day)occupied.add(a.id);}for(const id of protectedNPCs)occupied.add(id);if(npcAmbitionsEnabled(s)){for(const id of admissionOccupiedPeople(s,s.day))occupied.add(id);for(const p of Object.values(s.civic?.petitions??{})){const o=s.actors[p.official],a=s.actors[p.applicant];if(p.status==='offered'&&o?.alive&&a?.alive&&!o.travel&&!a.travel&&o.site===a.site&&!npcAmbitionBusy(s,o.id))occupied.add(o.id);}npcChoices(s,tickNPCambitions(s,occupied,{prepare:prepareSociety,complete:completeSociety,purchase:settleNPCpurchase},futureNPCs));}else npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
+ for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);if(s.regional){for(const id of [...clanDecisionPeople(s),...regionalDecisionPeople(s),...geoDecisionPeople(s)])occupied.add(id);if(s.clans)for(const a of Object.values(s.actors))if(a.traits.clanDutyDay===s.day)occupied.add(a.id);}for(const id of protectedNPCs)occupied.add(id);if(npcAmbitionsEnabled(s)){for(const id of admissionOccupiedPeople(s,s.day))occupied.add(id);for(const p of Object.values(s.civic?.petitions??{})){const o=s.actors[p.official],a=s.actors[p.applicant];if(p.status==='offered'&&o?.alive&&a?.alive&&!o.travel&&!a.travel&&o.site===a.site&&!npcAmbitionBusy(s,o.id))occupied.add(o.id);}npcChoices(s,tickNPCambitions(s,occupied,{prepare:prepareSociety,complete:completeSociety,purchase:settleNPCpurchase},futureNPCs));}else npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
  s.society.metrics.named=Object.keys(s.actors).length;return s;
 }
 export function householdTransfers(s,aid,fromDay=s.day,toDay=s.day){return s.events.filter(e=>e.kind==='family-ration'&&e.day>=fromDay&&e.day<=toDay&&(e.from===aid||e.to===aid)).map(e=>({day:e.day,from:e.from,to:e.to,resource:e.resource,amount:e.amount}));}
