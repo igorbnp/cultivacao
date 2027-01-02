@@ -56,11 +56,17 @@ export async function chooseOriginJourney(view,{preview,memory=null,history,maxP
  const attempts=[];async function tryOne(x,goal,reason){if(attempts.length>=maxPreviews||!allows(view,x))return null;const pre=await preview(x);attempts.push({kind:x.kind,ok:!!pre?.ok,reason:pre?.reason??null});return pre?.ok&&num(pre.duration)>0&&allows(view,x,pre)&&(x.kind==='basket'||num(p.inventory.food)>=pre.duration&&num(p.inventory.water)>=pre.duration)?{status:'action',action:x,goal,reason,preview:{duration:pre.duration},memory:mem,attempts}:null;}
  const ration=Math.min(num(p.inventory.food),num(p.inventory.water)),cash=num(p.inventory.coin);
  async function procure(target,reserve=35){const m=view.society?.opportunities?.market;if(!m)return null;
+  // The basket is resolved before the day's needs, but occupies one day.
+  // Buy that day's rations as well as the deficit; never choose a basket
+  // whose net minimum stock cannot advance toward the physical objective.
+  target+=1;
   const pf=num(m.prices?.food),pw=num(m.prices?.water);if(!pf||!pw)return null;
   let food=Math.min(1000,num(m.available?.food),Math.max(0,target-num(p.inventory.food))),water=Math.min(1000,num(m.available?.water),Math.max(0,target-num(p.inventory.water))),budget=Math.max(0,cash-reserve);
   if(food*pf+water*pw>budget){food=0;water=0;while(budget>=Math.min(pf,pw)){const f=num(p.inventory.food)+food,w=num(p.inventory.water)+water;let moved=false;for(const k of f<=w?['food','water']:['water','food']){if(k==='food'&&f<target&&food<Math.min(1000,num(m.available?.food))&&budget>=pf){food++;budget-=pf;moved=true;break;}if(k==='water'&&w<target&&water<Math.min(1000,num(m.available?.water))&&budget>=pw){water++;budget-=pw;moved=true;break;}}if(!moved)break;}}
   if(!food&&!water||Math.min(num(p.inventory.food)+food,num(p.inventory.water)+water)<=ration)return null;
-  return tryOne({kind:'basket',food,water},'provisões de missão de origem','Comprar provisões físicas suficientes para o próximo percurso observado, mantendo reserva para a autoridade.');
+  if(Math.min(num(p.inventory.food)+food,num(p.inventory.water)+water)-1<=ration)return null;
+  const d=await tryOne({kind:'basket',food,water},'provisões de missão de origem','Comprar provisões físicas para o percurso observado e a refeição consumida no dia da compra, mantendo reserva para a autoridade.');
+  return d?.preview?.duration===1?d:null;
  }
  // Emergency health and local subsistence remain prior obligations; defer to
  // the existing independent survival policy rather than force unsafe travel.

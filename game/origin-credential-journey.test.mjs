@@ -61,3 +61,25 @@ test('actual funded road mission: engine preserves freedom, strong planner prese
  assert.ok(yes.ok,yes.reason);assert.ok(stillLegal.ok,stillLegal.reason);assert.ok(strongClanAllows(v,actual,yes));assert.equal(strongClanAllows(v,unrelated,stillLegal),false);assert.equal(g.saveJSON(),bytes);
  pair(actual);assert.equal(p.view().clanMission.records[0].performed.kind,'travel');
 });
+test('one-day market purchase buys the consumed ration and does not stall at target minus one',async()=>{
+ const {v,h}=fixture(),a=v.world.actor;
+ a.inventory.food=a.inventory.water=39;v.society.opportunities={market:{purchaseDuration:1,prices:{food:1,water:1},available:{food:1000,water:1000}}};
+ const plan=()=>chooseOriginJourney(v,{history:h,preview:async x=>({ok:true,duration:x.kind==='basket'?1:10}),allows:strongClanAllows,expeditionRations});
+ const d=await plan();assert.deepEqual(d.action,{kind:'basket',food:2,water:2});
+ a.inventory.food+=d.action.food-1;a.inventory.water+=d.action.water-1;v.day++;v.revision++;h.day=v.day;h.revision=v.revision;
+ assert.deepEqual((await plan()).action,{kind:'travel',to:'observed-branch'});
+ const f=fixture();f.v.world.actor.inventory.food=f.v.world.actor.inventory.water=39;f.v.society.opportunities={market:{purchaseDuration:1,prices:{food:1,water:1},available:{food:1,water:1}}};
+ const seen=[];await chooseOriginJourney(f.v,{history:f.h,preview:async x=>{seen.push(x);return {ok:true,duration:10}},allows:strongClanAllows,expeditionRations});assert.ok(!seen.some(x=>x.kind==='basket'),'do not spend on a purchase that adds no net rations');
+});
+test('actual basket duration and daily needs: one unit is a fixed point, two increase the reserve',async()=>{
+ const {makeMacroWorld}=await import('./fixtures/macro-scenario.mjs'),{createCampaign}=await import('./engine/integral-engine.mjs'),{totals}=await import('./engine/integral-world.mjs');
+ const {world}=makeMacroWorld({namedPerClan:128}),a=world.actors.p,site=world.locality.sites[a.site],before=totals(world);
+ for(const k of ['food','water']){site.stock[k]+=a.inventory[k]-149;a.inventory[k]=149;}assert.deepEqual(totals(world),before);
+ const raw=createCampaign({world,prologueYears:0,ruleset:'dynasty-livelihood-clans-v1',wideLedger:true}).saveJSON();
+ for(const n of [1,2]){
+  const g=createCampaign({saveJSON:raw}),p=g.controller('p'),q=g.controller('q'),x={kind:'basket',food:n,water:n},pre=p.preview(x);
+  assert.ok(pre.ok);assert.equal(pre.duration,1);assert.ok(p.submit(x,p.view().revision,'own-basket').ok);
+  assert.ok(q.submit({kind:'live',days:1},q.view().revision,'other-day').ok);
+  const actor=p.view().world.actor;assert.equal(actor.inventory.food,148+n);assert.equal(actor.inventory.water,148+n);assert.equal(p.view().day,1);
+ }
+});
