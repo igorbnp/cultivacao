@@ -136,6 +136,36 @@ journal em ambos os gêneros após duas decisões reais de um dia, retomada
 exata sem repetir o perfil e recusa de uso em save existente. Este teste não mede a escala
 padrão pela entrada textual, nem uma guerra, longevidade ou campanha completa.
 
+#### Reproduzir a prova da entrada integral em escala padrão (opcional)
+
+A prova usa exclusivamente um mundo sintético novo, fora dos seus saves, e
+cria o cenário pela entrada de terminal real. Execute **um gênero de cada vez**
+em máquina com Node 24+, POSIX, espaço e memória disponíveis; não inicie junto
+de uma simulação grande. O padrão é o tamanho completo (10.240 NPCs nomeados
+e 2 milhões em coortes por clã); não use a opção de controle reduzido para
+afirmar que mediu a escala padrão.
+
+```sh
+npm run bench:rpg:full-cli -- xianxia
+npm run bench:rpg:full-cli -- xuanhuan
+```
+
+Para uma verificação rápida, sem escala máxima:
+
+```sh
+npm run bench:rpg:full-cli -- xianxia --small-control
+```
+
+O relatório JSON apresenta somente agregados sintéticos e verificações:
+gênese real, duas decisões próprias, dia 1/revisão 2, os 19 marcadores
+canônicos, integridade e hash nativo do SQLite conferidos internamente,
+retomada byte a byte e recusa de sobrescrita ou migração implícita. Os
+arquivos temporários criados exclusivamente pela prova são removidos em
+término normal ou falha tratada; uma interrupção abrupta pode deixar uma
+pasta temporária sintética. Nenhum save real é lido ou alterado. A prova
+não mede vitória, campanha completa, sobrevivência prolongada ou milhões
+de anos. Não faz parte do conjunto rápido de testes de CI.
+
 ### Linhagens e sucessão (opcional)
 
 Crie uma campanha com `--new --dynasty` ou habilite `--dynasty` ao retomar
