@@ -118,7 +118,7 @@ function finishDuty(s,d,status){const a=s.actors[d.student];if(!move(d.escrow,a.
 function examOutcome(s,a){
  const t=inst(s,a.institution),student=actor(s,a.actor),teacher=actor(s,a.examiner),q=t?.requirements[a.tier],legit=eligible(s,t??{},student,a.tier)&&local(student,teacher)&&examiners(s,t,a.tier).includes(teacher.id);
  const die=legit?createHash('sha256').update(JSON.stringify([s.seed,a.actor,a.institution,a.tier,a.examDay])).digest()[0]%6+1:0,skill=legit?student.skills[q.skill]:0,discipline=legit?Math.min(2,Math.floor(student.energy/30)):0,knowledge=legit?Math.min(2,student.skills.study??0):0,score=die+skill+discipline+knowledge,threshold=q?.threshold??100,passed=legit&&score>=threshold;
- 
+
  a.result={day:s.day,die,skill,discipline,knowledge,score,threshold,passed};a.resultDay=s.day;a.resultReceivedAt=s.day;a.status=passed?'passed':'failed';if(passed)a.expires=s.day+30;log(s,a.actor,'exam-assessed',{application:a.id,passed});return a;
 }
 export function advance(s,days){
