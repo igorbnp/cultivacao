@@ -47,13 +47,42 @@ fingir ter conquistado esse poder em campanha anterior. A origem padrão é Xian
 com seed fixa, personagens veteranos, clãs em mundos diferentes, 32 territórios
 de pavilhões licenciados por dois governos por lado (não soberania), 2.000.000
 afiliados em coortes **mais** 10.240 NPCs nomeados por clã, ou 2.010.240
-afiliados ao todo por clã. As 15 features atuais são habilitadas na origem;
+afiliados ao todo por clã. O perfil histórico de 15 módulos permanece o padrão;
 não é preciso gerar/importar JSON intermediário.
 
 ```sh
 mkdir -p -m 700 "$HOME/.local/share/cultivacao/saves"
 node game/play.mjs --new --scenario two-great-clans --save "$HOME/.local/share/cultivacao/saves/dois-clas.sqlite"
 ```
+
+Para começar com **todos os 19 módulos disponíveis nesta versão**, escolha
+o perfil integral explicitamente, com um save novo. Nenhuma opção adicional
+de módulo é necessária:
+
+```sh
+node game/play.mjs --new --scenario two-great-clans --full-simulation --modo rival --save "$HOME/.local/share/cultivacao/saves/clas-integral.sqlite"
+```
+
+Acrescente `--genre xuanhuan` e escolha outro save para a cosmologia material.
+O perfil integral inclui os 15 módulos históricos, mérito regional, séries
+ficcionais voluntárias, recuperação de NPCs e resiliência material de seus
+meios de vida. A provisão e recuperação têm custos reais, não são garantia de
+sobrevivência. `--full-simulation` é uma opção **só de criação**, não uma
+migração de campanhas existentes. Para acelerar um teste, acrescente
+`--scenario-named 128`; isso reduz apenas os NPCs nomeados, não as coortes.
+
+Na criação em modo rival, a opção integral já declara a autorização de
+resposta às séries naquela sessão. Para retomar o save integral em rival,
+declare o modo e a opção explícita de séries novamente, sem repetir o perfil:
+
+```sh
+node game/play.mjs --resume --modo rival --rivalry-series --save "$HOME/.local/share/cultivacao/saves/clas-integral.sqlite"
+```
+
+Dupla (padrão) e elenco também podem criar e retomar esse perfil. O modo solo
+simples não oferece decisões independentes de série e não aceita a criação
+pelo perfil integral. O perfil não aciona IA externa, não garante conflito,
+não altera o modo mortal comum nem prova milhões de anos de jogo.
 
 O modo padrão **deste cenário** é dupla: escolha a sua ação, confirme, use
 `:ator q` para escolher pelo outro protagonista e confirme. O relógio só
@@ -102,7 +131,9 @@ projeção, executa decisões de ambos até o dia 1, confirma os 15 marcadores n
 journal, reabre o SQLite e recusa sobrescrita. A variante Xuanhuan passa por uma
 exploração de veio de verdade até o dia 3, encontra grau 1 e não permite
 refino/matriz naquele lugar; a variante Xianxia mantém o hash original de
-gênese e o motor recusa ações fora do gênero. Este teste não mede a escala
+gênese e o motor recusa ações fora do gênero. Os testes adicionais do perfil integral verificam os 19 marcadores no
+journal em ambos os gêneros após duas decisões reais de um dia, retomada
+exata sem repetir o perfil e recusa de uso em save existente. Este teste não mede a escala
 padrão pela entrada textual, nem uma guerra, longevidade ou campanha completa.
 
 ### Linhagens e sucessão (opcional)
