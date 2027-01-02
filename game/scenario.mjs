@@ -14,9 +14,9 @@ export function validateScenario({scenario,scenarioNamed,createOnly,resumeOnly,s
  if(!Number.isSafeInteger(named)||named<128||named>20000)throw Error('--scenario-named exige inteiro de 128 a 20000.');
  return Object.freeze({name:GREAT_CLANS,named,affiliates:GREAT_CLANS_AFFILIATES,genre:genre??'xianxia'});
 }
-export function createScenario(spec){
+export function createScenario(spec,{regionalMerit=false}={}){
  const {world}=makeMacroWorld({namedPerClan:spec.named,targetAffiliates:spec.affiliates,genre:spec.genre});
- return createCampaign({world,prologueYears:0,ruleset:'dynasty-livelihood-civic-npc-v1',wideLedger:true,creative:true,culturePractice:true,mystery:true,regional:true,clans:true,cast:true,geopolitics:true,clanSuccession:true,clanMission:true,civicMerit:true});
+ return createCampaign({world,prologueYears:0,ruleset:'dynasty-livelihood-civic-npc-v1',wideLedger:true,creative:true,culturePractice:true,mystery:true,regional:true,clans:true,cast:true,geopolitics:true,clanSuccession:true,clanMission:true,civicMerit:true,regionalMerit});
 }
 export function scenarioPremise(spec){return [
  'CENÁRIO HISTÓRICO PREPARADO — Dois grandes clãs ('+(spec.genre==='xuanhuan'?'Xuanhuan':'Xianxia')+')',
