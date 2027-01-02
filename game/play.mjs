@@ -14,6 +14,7 @@ node game/play.mjs [--save /absolute/save.sqlite] [--seed 20270103]
   [--import-from /absolute/legacy.json] [--new | --resume]
   --help
 O save padrão é em ~/.local/share/cultivacao/saves/default.sqlite.
+Ao abrir/retomar, informe explicitamente --modo solo ou dupla.
 Gênero, seed e prólogo só criam um jogo novo; ao retomar o motor preserva
 a partida existente. Não use o mesmo save em outra partida.
 Modelo externo não é usado automaticamente. Apenas endpoint local explícito.`;
@@ -36,6 +37,10 @@ async function main(){
   const argv=process.argv.slice(2);
   if(argv.length===1&&argv[0]==='--help'){output(usage);return}
   const opts=options(argv), playerMode=opts['--modo']??'solo',actor=opts['--actor']??'p';
+  // q's control authority must never silently change when a saved hotseat
+  // campaign resumes. New creation may use the disclosed solo default only;
+  // every opening/resume without --new requires an explicit controller mode.
+  if(!opts['--new']&&!Object.hasOwn(opts,'--modo'))throw Error('Ao abrir ou retomar uma campanha, informe explicitamente --modo solo ou --modo dupla. Para nova partida, use --new.');
   if(!['solo','dupla'].includes(playerMode)||!['p','q'].includes(actor)||playerMode==='solo'&&actor!=='p')throw Error('Modo ou ator inválido.');
   const providers=['--provider','--url','--model'], useModel=providers.some(k=>opts[k]!==undefined);
   if(useModel&&!providers.every(k=>typeof opts[k]==='string'&&opts[k]))throw Error('Informe provedor, URL e modelo explicitamente.');

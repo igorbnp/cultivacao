@@ -43,7 +43,7 @@ test('actual textual solo campaign: 31 days, family, mentor availability, income
       assert.equal(apprentice.result.type,'work-partial');
       assert.ok(apprentice.result.reason);
       assert.match(out,/Interrompido:/);
-      const rest=run(file,[`trabalhar como artesão por ${30-done} dias`,'SIM',':diario',':sair'],['--resume']);
+      const rest=run(file,[`trabalhar como artesão por ${30-done} dias`,'SIM',':diario',':sair'],['--resume','--modo','solo']);
       assert.match(rest,/DIA 5871/);
       assert.match(rest,new RegExp(`Salário: ${(30-done)*3} moedas`));
       assert.doesNotMatch(rest,/Shen Lian|SECRET-Q/);
@@ -63,7 +63,7 @@ test('actual textual solo campaign: 31 days, family, mentor availability, income
     assert.equal(before.recentOutcomes.filter(o=>o.kind==='dispatch-courier').length,0,'unseen distant rival cannot be contacted by decree');
     assert.equal(before.recentOutcomes.filter(o=>o.kind==='rest').length,0,'cancelled rest must not advance time');
     s.close();
-    const resumed=run(file,[':ver',':diario',':sair'],['--resume']);
+    const resumed=run(file,[':ver',':diario',':sair'],['--resume','--modo','solo']);
     assert.match(resumed,/DIA 5871/);assert.match(resumed,/moedas: 90/);
     const reopened=await openStore({path:file,resumeOnly:true});assert.deepEqual(reopened.view('p'),before);reopened.close();
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
@@ -78,5 +78,19 @@ test('actual textual hotseat: each actor gets own scene, pending action resolves
     const s=await openStore({path:file,resumeOnly:true});const p=s.view('p'),q=s.view('q');assert.equal(p.day,1);assert.equal(q.day,1);
     assert.notEqual(p.world.actor.name,q.world.actor.name);assert.equal(p.recentOutcomes.length,1);assert.equal(q.recentOutcomes.length,1);
     assert.equal(p.recentOutcomes[0].actor,'p');assert.equal(q.recentOutcomes[0].actor,'q');s.close();
+    // Without explicit mode the caller must not silently convert hotseat into
+    // solo stewardship, even if the input would confirm a real new action.
+    for(const flags of [[],['--resume']]){
+      const rejected=spawnSync(process.execPath,[cli,'--save',file,...flags],{input:'descansar por 1 dia\nSIM\n:sair\n',encoding:'utf8',timeout:30000});
+      assert.equal(rejected.status,1);assert.match(rejected.stderr,/informe explicitamente --modo/);
+    }
+    const unchanged=await openStore({path:file,resumeOnly:true});
+    assert.deepEqual(unchanged.view('p'),p);assert.deepEqual(unchanged.view('q'),q);unchanged.close();
+    const continued=run(file,['descansar por 1 dia','SIM',':sair'],['--resume','--modo','dupla']);
+    assert.match(continued,/Compromisso em curso/);
+    const manual=await openStore({path:file,resumeOnly:true});
+    assert.equal(manual.view('p').day,1);assert.ok(manual.view('p').pending);
+    assert.equal(manual.view('q').recentOutcomes.length,1);assert.equal(manual.view('q').pending,null);
+    manual.close();
   } finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

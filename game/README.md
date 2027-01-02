@@ -18,7 +18,7 @@ node game/play.mjs --new --genre xianxia
 Retomar a mesma:
 
 ```sh
-node game/play.mjs --resume
+node game/play.mjs --resume --modo solo
 ```
 
 Para outra campanha, crie um diretório **fora do clone do Git** e que só seu
@@ -51,13 +51,13 @@ o bloqueio ao invés de avançar magicamente. `:continuar` retoma apenas um
 compromisso autorizado interrompido pelo orçamento de decisões. Para controlar
 ambos manualmente use `--modo dupla` e `:ator p` ou `:ator q`. A tela
 mostra só o ator selecionado; isto é hotseat local, **não autenticação de rede**.
-As duas origens são fisicamente distantes; o motor não concede contato por
+Ao abrir uma campanha existente ou usar --resume, informe --modo solo ou --modo dupla explicitamente: o arquivo não guarda quem controla o segundo protagonista, e o jogo não pode trocar esse controle por engano. As duas origens são fisicamente distantes; o motor não concede contato por
 decreto.
 
 ### Mestre opcional com IA local
 
 ```sh
-node game/play.mjs --resume --provider ollama --url http://127.0.0.1:11434 --model NOME_DO_MODELO
+node game/play.mjs --resume --modo solo --provider ollama --url http://127.0.0.1:11434 --model NOME_DO_MODELO
 ```
 
 Ou `--provider openai-compatible` e a URL local explícita de seu servidor

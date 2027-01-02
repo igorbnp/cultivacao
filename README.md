@@ -13,12 +13,12 @@ npm run play -- --new --genre xianxia
 Retomar a mesma campanha:
 
 ```sh
-npm run play -- --resume
+npm run play -- --resume --modo solo
 ```
 
-O terminal recebe intenções em português. Por exemplo, converse com um personagem realmente encontrado, proponha uma aprendizagem e confirme `SIM`; o relógio e a subsistência avançam apenas pelo motor. Use `:ver`, `:diario`, `:acoes` e `:ajuda`. O segundo protagonista tem sua própria trajetória; o modo solo atual usa uma política limitada de subsistência e não um rival estratégico. O modo dupla possibilita controle local separado. A IA local é opcional e traduz intenções para ações, sem decidir resultados. Leia o [manual do RPG](game/README.md).
+O terminal recebe intenções em português. Por exemplo, converse com um personagem realmente encontrado, proponha uma aprendizagem e confirme `SIM`; o relógio e a subsistência avançam apenas pelo motor. Use `:ver`, `:diario`, `:acoes` e `:ajuda`. O segundo protagonista tem sua própria trajetória; o modo solo atual usa uma política limitada de subsistência e não um rival estratégico. O modo dupla possibilita controle local separado. Ao continuar uma partida, escolha explicitamente `--modo solo` ou `--modo dupla`; jamais atribuímos ao computador o outro protagonista por uma retomada implícita. A IA local é opcional e traduz intenções para ações, sem decidir resultados. Leia o [manual do RPG](game/README.md).
 
-**Não há promessa de simulação perfeita.** O motor híbrido modela oito mundos, 64 polidades e 1.024 regiões; a maior parte da população é agregada por coortes. Participantes e instituições identificados têm estado próprio. A progressão de uma origem Xuanhuan ainda tem um bloqueio de aprendizagem sob disponibilidade real de mestres. Campanhas de milhões de anos, domínio completo de mundos, guerra entre impérios, criatividade sem limites de regras e integração real com um modelo local são objetivos ainda não aprovados. Acompanhe [arquitetura](docs/architecture-rpg-v03.md), [pesquisa](docs/research-rpg-v03.md) e [resultados da candidata](docs/verification-rpg-v03.md).
+**Não há promessa de simulação perfeita.** O motor híbrido modela oito mundos, 64 polidades e 1.024 regiões; a maior parte da população é agregada por coortes. Participantes e instituições identificados têm estado próprio. Campanhas de milhões de anos, domínio completo de mundos, guerra entre impérios, criatividade sem limites de regras e integração real com um modelo local são objetivos ainda não aprovados. Acompanhe [arquitetura](docs/architecture-rpg-v03.md), [pesquisa](docs/research-rpg-v03.md) e [resultados da candidata](docs/verification-rpg-v03.md).
 
 ## Jogar a candidata 0.2 localmente
 
