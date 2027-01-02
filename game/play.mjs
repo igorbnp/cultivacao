@@ -13,7 +13,7 @@ const usage=`Cultivação — RPG textual de mundo persistente
 node game/play.mjs [--save /absolute/save.sqlite] [--seed 20270103]
   [--genre xianxia|xuanhuan] [--prologue-years 16] [--modo solo|dupla|rival]
   [--actor p|q] [--provider ollama|openai-compatible --url http://127.0.0.1:11434 --model NOME]
-  [--dynasty] [--livelihood] [--civic] [--wide-ledger] [--import-from /absolute/legacy.json] [--new | --resume]
+  [--dynasty] [--livelihood] [--civic] [--wide-ledger] [--creative] [--culture-practice] [--import-from /absolute/legacy.json] [--new | --resume]
   --help
 O save padrão é em ~/.local/share/cultivacao/saves/default.sqlite.
 Ao abrir/retomar, informe explicitamente --modo solo, dupla ou rival.
@@ -21,6 +21,8 @@ Gênero, seed e prólogo só criam um jogo novo; ao retomar o motor preserva
 a partida existente. Não use o mesmo save em outra partida.
 --dynasty habilita sucessão explícita; --livelihood habilita recuperação da casa e sustento do mentor.
 --civic habilita mandatos locais; combine com ambos --dynasty e --livelihood, ou nenhum.
+--culture-practice habilita linhagem, sustento e currículos materiais das casas; exige adoção sem compromissos pendentes.
+--creative habilita projetos composicionais em oficinas; adoção exige ausência de compromissos pendentes.
 --wide-ledger habilita contadores cumulativos exatos; somente mudança de representação preserva compromissos pendentes.
 Partidas já adotadas preservam os recursos. A adoção exige ambos sem compromissos pendentes.
 Modelo externo não é usado automaticamente. Apenas endpoint local explícito.`;
@@ -28,7 +30,7 @@ function options(argv){
   const out=Object.create(null);
   const allowed=['--save','--seed','--genre','--prologue-years','--modo','--actor','--provider','--url','--model','--import-from'];
   for(let i=0;i<argv.length;){
-    if(['--new','--resume','--dynasty','--livelihood','--civic','--wide-ledger'].includes(argv[i])){if(Object.hasOwn(out,argv[i]))throw Error('Flag repetida.');out[argv[i++]]=true;continue;}
+    if(['--new','--resume','--dynasty','--livelihood','--civic','--wide-ledger','--creative','--culture-practice'].includes(argv[i])){if(Object.hasOwn(out,argv[i]))throw Error('Flag repetida.');out[argv[i++]]=true;continue;}
     if(!allowed.includes(argv[i])||typeof argv[i+1]!=='string'||argv[i+1].startsWith('--')||Object.hasOwn(out,argv[i]))throw Error('Parâmetros inválidos. Use --help.');
     out[argv[i]]=argv[i+1];i+=2;
   }
@@ -53,7 +55,7 @@ async function main(){
   if(!path.isAbsolute(save))throw Error('O local do save deve ser absoluto.');
   if(!opts['--save'])await fs.mkdir(home,{recursive:true,mode:0o700});
   output(opts['--resume']?'Abrindo campanha existente...':'Abrindo campanha; uma nova origem simula a história de seu mundo e pode demorar.');
-  const store=await openStore({path:save,...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:opts['--civic']?(opts['--dynasty']?'dynasty-livelihood-civic-v1':'integrated-civic-v1'):opts['--livelihood']?(opts['--dynasty']?'dynasty-livelihood-v1':'integrated-livelihood-v1'):(opts['--dynasty']?'dynasty':'integrated'),wideLedger:opts['--wide-ledger']??false,createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
+  const store=await openStore({path:save,...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:opts['--civic']?(opts['--dynasty']?'dynasty-livelihood-civic-v1':'integrated-civic-v1'):opts['--livelihood']?(opts['--dynasty']?'dynasty-livelihood-v1':'integrated-livelihood-v1'):(opts['--dynasty']?'dynasty':'integrated'),wideLedger:opts['--wide-ledger']??false,creative:opts['--creative']??false,culturePractice:opts['--culture-practice']??false,createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
   try{
     const rival=playerMode==='rival'?{choose:chooseRivalAction,reconstruct:reconstructRivalMemory}:null;
     const session=new Session(store,{mode:playerMode==='rival'?'solo':playerMode,actor,model,...(rival?{rival}:{})});

@@ -68,6 +68,11 @@ export function parseIntent(text, view) {
   if(['ver trabalho','trabalhos disponiveis','que trabalhos existem'].includes(t))return observe('society.opportunities');
   if(['ver seitas','seitas locais'].includes(t))return observe('society.institutions');
   if((['admissao','exames','ver admissoes','ver exames','ver mestres'].includes(t))&&view.admissions)return observe('admissions');
+  let duty=t.match(/^servir a seita como (.+?) por (.+)$/u);
+  if(duty){const current=(view.society?.opportunities?.sectDuties??[]).filter(q=>q.member);if(current.length!==1)return ask('Consulte os deveres de uma casa em que seja membro presente.');const profession=professions.get(duty[1]);if(!profession)return ask('Informe um ofício conhecido.');return withDays('sect-duty',duty[2],{track:'service',mentor:current[0].mentor,profession});}
+  duty=t.match(/^estudar na seita por (.+)$/u);
+  if(duty){const current=(view.society?.opportunities?.sectDuties??[]).filter(q=>q.member);if(current.length!==1)return ask('Consulte os deveres de uma casa em que seja membro presente.');return withDays('sect-duty',duty[1],{track:'study',mentor:current[0].mentor});}
+  if(['ver deveres','ver disciplina da casa','ver curriculo'].includes(t))return observe('society.opportunities.sectDuties');
   if(['ver recuperacao','recuperacao na seita'].includes(t))return view.society?.opportunities?.sectRecovery?observe('society.opportunities.sectRecovery'):ask('Recuperação da casa não está habilitada nesta campanha.');
   let recovery=trimmed.match(/^pedir recupera[cç][aã]o por (.+?)(?: com autoriza[cç][aã]o ([\w.:-]+))?$/iu);
   if(recovery){const authorization=recovery[2];if(authorization&&!view.society?.opportunities?.sectRecovery?.authorizations?.some(o=>o.id===authorization&&o.status==='offered'))return ask('Autorização não está disponível na visão atual.');return withDays('sect-recovery',normalize(recovery[1]),authorization?{authorization}:{});}
@@ -89,6 +94,7 @@ export function parseIntent(text, view) {
   if(civicMatch){const petition=knownId(civicMatch[2],view.civic?.petitions??[],'o mandato conhecido');return typeof petition==='string'?action(civicMatch[1]==='revogar'?{kind:'civic-revoke',petition}:{kind:'civic-answer',petition,answer:civicMatch[1]==='aceitar'?'accept':'decline'}):petition;}
   if(['ver pactos','ver governo','ver governanca'].includes(t)&&view.governance)return observe('governance');
   if(['ver portais','ver correio','ver transporte'].includes(t)&&view.logistics)return observe('logistics');
+  if(['ver projetos','projetos','ver artefatos','artefatos'].includes(t))return view.creative?observe('creative'):ask('Projetos criativos não estão habilitados nesta campanha.');
   if(aliases.has(t))return action({kind:aliases.get(t)});
   let m;
   if((m=t.match(new RegExp('^(descansar|descanso|viver|vivo|esperar|espero) (?:por |durante )?'+durationPhrase+'$'))))return withDays(['descansar','descanso'].includes(m[1])?'rest':'live',m[2]);
@@ -119,6 +125,14 @@ export function parseIntent(text, view) {
     const role=roles.get(m[1]);return role?action({kind:'seek',role}):ask('Pessoa ou atividade desconhecida; informe um papel local.');
   }
   // Preserve original topic text and accents; only names/lookup are normalized.
+  if((m=intentBody.match(/^(?:projetar|inventar) "([^"]+)" (?:na|no|em) (.+?) para (.+?), (?:com|usando) (.+?), por (\d+) dias?[.!]?$/iu))){
+    const workshop=knownId(m[2],(view.enterprise?.workshops??[]).filter(w=>w.owner===view.world.actor.id),'a oficina própria');
+    if(typeof workshop!=='string')return workshop;
+    const alias={estrutura:'frame',guia:'guide',equilibrio:'balance',selo:'seal',inscricao:'inscription'};
+    const parts=m[4].split(/\s*,\s*|\s+e\s+/iu).map(p=>normalize(p).match(/^([a-z]+) (\d+)$/));
+    if(parts.some(p=>!p||!Object.hasOwn(alias,p[1])))return ask('Informe componentes materiais distintos: estrutura, guia, equilíbrio, selo, inscrição, cada um com quantidade.');
+    return action({kind:'compose-project',workshop,name:m[1],goal:m[3],components:parts.map(p=>({role:alias[p[1]],amount:Number(p[2])})),days:Number(m[5])});
+  }
   if((m=intentBody.match(/^(?:conversar|converso|falar|falo) com (.+?) (?:sobre|para|a respeito de) (.+)$/iu))) {
     const target=knownPerson(m[1],view);
     return typeof target==='string'?action({kind:'talk',target,topic:m[2]}):target;
@@ -215,6 +229,8 @@ practice-method(method,days), nominate-successor(target), establish-branch(caret
 open-workshop(name,craft,tenure), fund-workshop(workshop,resource,amount), withdraw-workshop(workshop,resource,amount), buy-input(workshop,amount), produce-workshop(workshop,days), sell-goods(workshop,amount,[minPrice]), hire-worker(workshop,worker,days,wage), repair-workshop(workshop), renew-lease(workshop), sect-duty(track,mentor,[profession],days), sect-recovery(days,[authorization]), authorize-sect-recovery(target,days).
 prospect(resource: essence/materials/food), gather(deposit,days), start-research(name,discipline,[focus]), experiment-technique(research,approach), consolidate-research(research), formulate-technique(research), offer-instruction(method,student), accept-instruction(offer), observe-cycle(), distill(), harmonize(), scan-vein(), refine-crystal(), build-lattice(), attune-lattice().
 Recursos food/water/coin/materials/essence; disciplinas spirit/body/craft; ofícios worker/miner/artisan/farmer/collector/gatherer/cultivator. inquire-admission(institution), demonstrate-skill(mentor,skill,days), seek-sponsorship(institution,sponsor,tier), apply-admission(institution,tier,route), take-exam(application), invite-recruit(target), examine-recruit(application), grant-admission(application), accept-admission(seat), decline-admission(seat), request-mentor(mentor,skill,days,transmission), accept-mentor(offer), decline-mentor(offer). Use route ceremony/recommendation e transmission foundations/method. propose-household(target), respond-household(offer,accept), household-contribute(resource,amount), household-withdraw(resource,amount), leave-household(), plan-descendant(target,name), respond-descendant(offer,accept), cancel-descendant(gestation), care-policy(enabled), write-will(heir), claim-estate(estate), share-memory(target,memory), tell-rumor(target,text), recover-household-share(household,resource,amount), inherit-household-share(household,former), propose-guardian(child,target), respond-guardian(offer,accept). offer-compact(institution,resource,amount,months), answer-compact(compact,answer:accept/decline), leave-compact(compact). civic-service(resource,amount), civic-petition(site,term), civic-answer(petition,answer:accept/decline), civic-revoke(petition), civic-grant(petition,resource,amount), civic-commission(petition,resource,amount). dispatch-courier(target,text,[cargo:{resource:amount}],deadlineDays), acknowledge-courier(job,deadlineDays), collect-courier(job).
+sect-duty(track,mentor,days,[profession]): serviço/estudo reais de casa presente, mentor visível, serviço exige ofício; observar deveres antes de partir.
+compose-project(workshop,name,goal,components:[{role,amount}],days,[method],[replace]): somente quando creative visível e oficina própria conhecida. Roles frame(materials2..12), guide/materials1..6, balance/materials1..6, seal/essence1..4, inscription/essence1..4. Efeitos físicos limitados; nome/objetivo não são poderes.
 Se for uma intenção única, devolva mode action, action objeto e fields vazio. Se a pessoa declarar uma sequência explícita, devolva mode plan, action null, fields vazio, steps de duas a quatro ações tipadas; não invente IDs futuros nem resultados, e cada etapa será revalidada e confirmada separadamente. Se pergunta use observe com caminhos exatos, action null, fields; se faltam dados use clarify, action null, fields com até três de target/amount/duration/goal/destination/skill/approach/resource; se impossível, unsupported. Nunca invente identificadores, fatos, diálogos ou regras. Rotinas não são permitidas ao modelo. Não pode executar ações ou trocar jogador.`;
 
 export async function proposeIntent(text,view,model){
@@ -309,10 +325,13 @@ export class Session {
     this.pending={action:structuredClone(x),revision:view.revision,actor:this.actor,actorIdentity:view.world.actor.id,id:this.idFactory(),inPlan};
     // Preview is narrowed, not a source of hidden NPC preparation internals.
     const disclosed=Object.fromEntries(Object.entries(preview).filter(([k])=>['duration','estimatedMaxDays','cost','costs','quote','wage','rations','production','routeKind','fromSite','toSite','site','energy','output','progress','risk','resource','focus','estimatedYield','recordRevision','goods','timing','daily','reason','uncoveredNeeds'].includes(k)));
+    if(x.kind==='sect-duty'&&preview.sectDuty){
+      const q=preview.sectDuty;disclosed.dever={track:q.track,mentor:q.mentor,sect:q.sect,creditPerDay:q.credit,creditBalance:q.creditBalance,obligation:q.obligation,recheckDaily:true,...(q.culturalPractice?{curriculum:q.culturalPractice.skill,policy:q.culturalPractice.reason,studyMaterialsPerDay:q.culturalPractice.studyMaterials}:{}),...(q.supplies?{firstDaySupplies:q.supplies.goods,firstDayTreasuryPurchase:q.supplies.cost}:{}),...(typeof q.coin==='number'?{houseWagePerDay:q.coin,rations:q.rations}:{})};
+    }
     if(preview.appointment){
       const a=preview.appointment;disclosed.agendamento={examDay:a.examDay,examDuration:a.examDuration,examiner:a.examiner};
     }
-    for(const field of ['teacher','mentor','days','coinPerDay','materials','coin','fuel','cargo','estimatedDays','deadlineDays','address','gateFee','fee'])if(Object.hasOwn(preview,field))disclosed[field]=structuredClone(preview[field]);
+    for(const field of ['projectDesign','replacedProject','teacher','mentor','days','coinPerDay','materials','coin','fuel','cargo','estimatedDays','deadlineDays','address','gateFee','fee'])if(Object.hasOwn(preview,field))disclosed[field]=structuredClone(preview[field]);
     return {status:'proposta',action:structuredClone(x),preview:disclosed,confirmation:confirmPhrase(x)};
   }
   cancel(){
