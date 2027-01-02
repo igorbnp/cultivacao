@@ -40,6 +40,63 @@ as necessidades reais valem sempre. O mestre pode cansar antes dos 30 dias: leia
 `SIM` confirma somente a ação que acabou de ser apresentada. A previsão não é
 promessa de sucesso. `:cancelar` não passa tempo.
 
+### Origem histórica: dois grandes clãs
+
+O cenário preparado permite começar como patriarca de um grande clã, sem
+fingir ter conquistado esse poder em campanha anterior. A origem padrão é Xianxia,
+com seed fixa, personagens veteranos, clãs em mundos diferentes, 32 territórios
+de pavilhões licenciados por dois governos por lado (não soberania), 2.000.000
+afiliados em coortes **mais** 10.240 NPCs nomeados por clã, ou 2.010.240
+afiliados ao todo por clã. As 15 features atuais são habilitadas na origem;
+não é preciso gerar/importar JSON intermediário.
+
+```sh
+mkdir -p -m 700 "$HOME/.local/share/cultivacao/saves"
+node game/play.mjs --new --scenario two-great-clans --save "$HOME/.local/share/cultivacao/saves/dois-clas.sqlite"
+```
+
+O modo padrão **deste cenário** é dupla: escolha a sua ação, confirme, use
+`:ator q` para escolher pelo outro protagonista e confirme. O relógio só
+avança quando as decisões reais necessárias permitem. A rivalidade inicial
+não concede contato, autorização de viagem, guerra ou vitória automática.
+Digite `ver clã` para consultar os pavilhões próprios e seus relatórios datados;
+`ver missões`, `ver portais`, `ver geopolítica`, `ver família` e `:acoes` mostram
+outros sistemas. Relatos antigos não são visão ao vivo do território distante.
+`:detalhes` expõe os dados brutos da projeção própria.
+
+Retome a partida existente sem repetir a opção de cenário:
+
+```sh
+node game/play.mjs --resume --modo dupla --save "$HOME/.local/share/cultivacao/saves/dois-clas.sqlite"
+```
+
+O modo rival automatiza o segundo protagonista segundo a política existente;
+não é garantia de vitória ou competência estratégica em todas as situações.
+Use `--modo elenco` para controle explícito de personagens convidados. A
+opção de tamanho `--scenario-named 128` reduz somente os NPCs individuais
+(128 a 20.000 por clã), mantendo as coortes, útil para teste rápido. A escala
+padrão pode consumir memória/tempo substanciais: aguarde a mensagem de origem
+gravada e os recibos. A opção nunca substitui uma partida existente, não
+aceita importação nem retomada e não muda a origem mortal comum. Seed e prólogo
+são fixos neste cenário histórico. Para jogar em Xuanhuan, acrescente
+`--genre xuanhuan` ao comando de criação acima, com um caminho de save distinto.
+A paisagem e a economia são geradas pela ecologia Xuanhuan, as instituições
+adotam perfis de pactos, institutos e irmandades, e a exploração envolve veios,
+refino e matrizes materiais em vez do ritmo sazonal de fontes espirituais.
+As regras compartilhadas de parentesco, transporte e custódia permanecem.
+`examinar veios` é a primeira pesquisa local, não garante depósito capaz de
+sustentar refino/matriz; será preciso verificar o terreno encontrado.
+O gênero de um save já criado não pode ser convertido.
+
+Prova focada: `node --test game/scenario.test.mjs` cria realmente uma origem
+menor de 128 nomeados e 2M agregados por clã, verifica custódia, distância e
+projeção, executa decisões de ambos até o dia 1, confirma os 15 marcadores no
+journal, reabre o SQLite e recusa sobrescrita. A variante Xuanhuan passa por uma
+exploração de veio de verdade até o dia 3, encontra grau 1 e não permite
+refino/matriz naquele lugar; a variante Xianxia mantém o hash original de
+gênese e o motor recusa ações fora do gênero. Este teste não mede a escala
+padrão pela entrada textual, nem uma guerra, longevidade ou campanha completa.
+
 ### Linhagens e sucessão (opcional)
 
 Crie uma campanha com `--new --dynasty` ou habilite `--dynasty` ao retomar

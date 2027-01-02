@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createCampaign} from './engine/integral-engine.mjs';
+import {validateScenario,createScenario} from './scenario.mjs';
 
 const REPO = fs.realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const APP_ID = 0x43554c54; // CULT
@@ -111,7 +112,8 @@ function verifySchema(db) {
  if(db.prepare('SELECT count(*) AS n FROM campaign').get().n!==1)throw Error('Save must contain exactly one canonical campaign.');
  if(!noncePattern.test(db.prepare('SELECT creation_nonce FROM campaign WHERE id=1').get()?.creation_nonce??''))throw Error('Invalid save creation metadata.');
 }
-function initialCampaign({seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false,mystery=false,regional=false,clans=false,cast=false,geopolitics=false,clanSuccession=false,clanMission=false,civicMerit=false}) {
+function initialCampaign({scenarioSpec,seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false,mystery=false,regional=false,clans=false,cast=false,geopolitics=false,clanSuccession=false,clanMission=false,civicMerit=false}) {
+ if(scenarioSpec)return createScenario(scenarioSpec);
  if(importFrom!==undefined) {
   if(typeof importFrom!=='string'||!path.isAbsolute(importFrom))throw Error('Import requires an absolute legacy JSON path.');
   if(!fs.lstatSync(importFrom).isFile())throw Error('Legacy import must be a regular file.');
@@ -186,17 +188,18 @@ function createFile(file, options) {
  * handles are allowed, but BEGIN IMMEDIATE serializes writers and the engine's
  * expectedRevision/idempotency rules decide the request against latest state.
  */
-export async function openStore({path:input,seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false,mystery=false,regional=false,clans=false,cast=false,geopolitics=false,clanSuccession=false,clanMission=false,civicMerit=false,createOnly=false,resumeOnly=false}={}) {
+export async function openStore({path:input,scenario,scenarioNamed,seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false,mystery=false,regional=false,clans=false,cast=false,geopolitics=false,clanSuccession=false,clanMission=false,civicMerit=false,createOnly=false,resumeOnly=false}={}) {
  if(typeof mystery!=='boolean')throw Error('Mystery requires explicit boolean.');
  if(!['integrated','dynasty','integrated-livelihood-v1','dynasty-livelihood-v1','integrated-civic-v1','dynasty-livelihood-civic-v1','dynasty-livelihood-npc-v1','dynasty-livelihood-civic-npc-v1'].includes(ruleset))throw Error('Unknown persistent RPG ruleset.');
  if(Number(process.versions.node.split('.')[0])<24)throw Error('Persistent tabletop requires Node.js 24 or newer.');
  if(typeof createOnly!=='boolean'||typeof resumeOnly!=='boolean'||(createOnly&&resumeOnly))throw Error('Choose create or resume, not both.');
+ const scenarioSpec=validateScenario({scenario,scenarioNamed,createOnly,resumeOnly,seed,prologueYears,genre,importFrom});
  const file=verifyPath(input), existed=privateFile(file,{missing:true,allowTwoLinks:true});
  if(existed&&createOnly)throw Error('A save already exists at this path; refusing to replace it.');
  if(!existed&&resumeOnly)throw Error('No save exists at this path; refusing to create it.');
  checkSidecars(file,{allowJournal:existed});
  if(existed&&importFrom!==undefined)throw Error('Import requires a new save path; existing save was not replaced.');
- if(!existed)createFile(file,{seed,prologueYears,genre,importFrom,ruleset,wideLedger,creative,culturePractice,mystery,regional,clans,cast,geopolitics,clanSuccession,clanMission,civicMerit});
+ if(!existed)createFile(file,{scenarioSpec,seed,prologueYears,genre,importFrom,ruleset,wideLedger,creative,culturePractice,mystery,regional,clans,cast,geopolitics,clanSuccession,clanMission,civicMerit});
  else recoverCreation(file,genre,ruleset,wideLedger,creative,culturePractice,mystery,regional,clans,cast,geopolitics,clanSuccession,clanMission,civicMerit);
  privateFile(file);checkSidecars(file);checkHeader(file);
  const identity=fs.lstatSync(file), dirIdentity=fs.lstatSync(path.dirname(file));
