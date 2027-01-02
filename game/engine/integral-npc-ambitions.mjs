@@ -1,3 +1,4 @@
+import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
 import {scheduledAdmissionIndex,overlapsSchedule} from './integral-occupations.mjs';
 /** A conservative deterministic planner for named NPCs. Every nontrivial task
  * follows a real preflight, a persisted duration, and physical completion.
@@ -44,7 +45,7 @@ function fieldCandidate(s,a,p,resource){
 }
 function journeyCandidate(s,a,p,index,to=null){
  if(!to&&(index.leaders.has(a.id)||index.dependents.has(a.id)||index.homes.has(a.id)))return null;
- const r=siteRoutes(s,a.site).filter(r=>r.kind!=='world-gate'&&r.open&&r.days<=3&&(!to||r.toSite===to)).sort((x,y)=>(p.visited[x.toSite]??-1000000)-(p.visited[y.toSite]??-1000000)||x.days-y.days||x.toSite.localeCompare(y.toSite))[0];if(!r)return null;
+ const r=siteRoutes(s,a.site).filter(r=>r.kind!=='world-gate'&&r.open&&!geopoliticalDepartureBlocked(s,{route:r.macroRouteId??r,fromRegion:a.region,mode:'travel'})&&r.days<=3&&(!to||r.toSite===to)).sort((x,y)=>(p.visited[x.toSite]??-1000000)-(p.visited[y.toSite]??-1000000)||x.days-y.days||x.toSite.localeCompare(y.toSite))[0];if(!r)return null;
  return candidate('journey',{kind:'travel',to:r.toSite},{ok:true,duration:r.days,route:r},null);
 }
 function localFamily(s,a,p,blocked,api,index){
