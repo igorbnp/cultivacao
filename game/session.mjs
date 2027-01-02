@@ -5,6 +5,7 @@ import { composeMessages, strictJson } from './engine/transport.mjs';
 import { fold, stripIntent, numeric, duration, kinReference, sequenceParts, referencesVisible, isDeprecatedAction, isPlanSafeStep, isLineageAction } from './master-intents.mjs';
 
 const normalize = fold;
+const CAST_META=x=>['enroll-cast','release-cast'].includes(x?.kind),castSlot=x=>['p','q'].includes(x)||typeof x==='string'&&/^cast-[0-9]{6}$/.test(x);
 const names = aliases => new Map(aliases.flatMap(([key, ...words]) => [key, ...words].map(word => [normalize(word), key])));
 const professions = names([
   ['artisan','artesão','artesã','artesanato','oleiro','oleira','ceramista','cerâmica','oficina'], ['farmer','agricultor','agricultora','lavoura'],
@@ -78,6 +79,9 @@ export function parseIntent(text, view) {
   if(recovery){const authorization=recovery[2];if(authorization&&!view.society?.opportunities?.sectRecovery?.authorizations?.some(o=>o.id===authorization&&o.status==='offered'))return ask('Autorização não está disponível na visão atual.');return withDays('sect-recovery',normalize(recovery[1]),authorization?{authorization}:{});}
   recovery=trimmed.match(/^autorizar recupera[cç][aã]o de (.+?) por (.+)$/iu);
   if(recovery){const target=knownPerson(recovery[1],view,view.society?.localPeople??[]);return typeof target==='string'?withDays('authorize-sect-recovery',normalize(recovery[2]),{target}):target;}
+  if(t==='liberar ponto de vista')return action({kind:'release-cast'});
+  const castCommand=trimmed.match(/^controlar (.+)$/iu);
+  if(castCommand){const target=knownId(castCommand[1],view.world?.actors??[],'a pessoa fisicamente conhecida');return typeof target==='string'?action({kind:'enroll-cast',target}):target;}
   if(t==='ver linhagem')return view.dynasty?observe('dynasty'):ask('Esta campanha não habilitou sucessão.');
   if(t==='encerrar linhagem')return action({kind:'retire-lineage'});
   let lineageMatch=trimmed.match(/^continuar linhagem com (.+)$/iu);
@@ -325,10 +329,10 @@ function mayDecide(view,x){
  if(x.kind==='retire-lineage')return ['succession-available','line-ended-or-waiting'].includes(view.dynasty?.status);
  return view.needsDecision;
 }
-function confirmPhrase(x){return x.kind==='continue-lineage'?'CONTINUAR LINHAGEM':x.kind==='retire-lineage'?'ENCERRAR LINHAGEM':x.kind==='routine'?'AUTORIZO ROTINA':'SIM';}
+function confirmPhrase(x){return x.kind==='enroll-cast'?'ADICIONAR AO ELENCO':x.kind==='release-cast'?'LIBERAR DO ELENCO':x.kind==='continue-lineage'?'CONTINUAR LINHAGEM':x.kind==='retire-lineage'?'ENCERRAR LINHAGEM':x.kind==='routine'?'AUTORIZO ROTINA':'SIM';}
 export class Session {
   constructor(store,{mode='solo',actor='p',model=null,idFactory=randomUUID,budget=256,rival=null,rivalMemory=null}={}){
-    if(!['solo','dupla'].includes(mode)||!['p','q'].includes(actor)||mode==='solo'&&actor!=='p'||!Number.isSafeInteger(budget)||budget<1||budget>10000)throw Error('Modo/sessão inválidos.');
+    if(!['solo','dupla','elenco'].includes(mode)||!(mode==='elenco'?castSlot(actor):['p','q'].includes(actor))||mode==='solo'&&actor!=='p'||!Number.isSafeInteger(budget)||budget<1||budget>10000)throw Error('Modo/sessão inválidos.');
     if(rival&&(mode!=='solo'||typeof rival.choose!=='function'||(typeof rival.reconstruct!=='function'&&typeof rival.recordCommit!=='function')))throw Error('Planner de rival exige solo e callbacks explícitos.');
     if(rival&&typeof rival.reconstruct==='function'&&typeof store.actorHistory!=='function')throw Error('Planner persistente requer histórico canônico por protagonista; não será reinicializado silenciosamente.');
     this.store=store;this.mode=mode;this.actor=actor;this.model=model;this.idFactory=idFactory;this.budget=budget;this.pending=null;this.plan=null;this.rival=rival;this.rivalMemory=rivalMemory;
@@ -360,6 +364,7 @@ export class Session {
     return this.prepareStep(view,v.action,false);
   }
   async prepareStep(view,x,inPlan){
+    if(CAST_META(x)&&(this.mode!=='elenco'||inPlan))return {status:'recusado',reason:'Elenco exige fluxo administrativo explícito; não pode ser autorizado por prosa ou SIM genérico.'};
     if(inPlan&&isLineageAction(x))return {status:'recusado',reason:'Continuação ou encerramento de linhagem exige fluxo de confirmação próprio, nunca SIM genérico.'};
     if(isDeprecatedAction(x))return {status:'recusado',reason:'Essa ação pertence às regras antigas. Use o correio físico (dispatch-courier) ou o processo de candidatura/exame (admissions), ou orientação com demonstração (request-mentor). Consulte :acoes.'};
     if(!mayDecide(view,x))return {status:'recusado',reason:'Decisão indisponível para esta pessoa ou linhagem; veja a cena.'};
@@ -382,6 +387,7 @@ export class Session {
     if(preview.appointment){
       const a=preview.appointment;disclosed.agendamento={examDay:a.examDay,examDuration:a.examDuration,examiner:a.examiner};
     }
+    if(CAST_META(x))for(const field of ['slot','actor','reactivated'])if(Object.hasOwn(preview,field))disclosed[field]=structuredClone(preview[field]);
     for(const field of ['projectDesign','replacedProject','teacher','mentor','days','coinPerDay','materials','coin','fuel','cargo','estimatedDays','deadlineDays','address','gateFee','fee'])if(Object.hasOwn(preview,field))disclosed[field]=structuredClone(preview[field]);
     return {status:'proposta',action:structuredClone(x),preview:disclosed,confirmation:confirmPhrase(x)};
   }
@@ -389,7 +395,15 @@ export class Session {
     if(this.pending?.attempted)throw Error('Resultado anterior incerto; cancelar não garante que a ação não foi gravada. Repita a frase de confirmação original para o mesmo ID ou retome e consulte :ultimo.');
     this.pending=null;this.plan=null;
   }
-  switchActor(actor){if(this.mode!=='dupla'||!['p','q'].includes(actor))throw Error('Troca disponível somente no modo dupla.');this.cancel();this.actor=actor}
+  switchActor(actor){
+    if(this.mode==='elenco'){
+      if(!castSlot(actor))throw Error('Ponto de vista inválido.');
+      const rows=this.store.castSummary?.();
+      if(rows&&!rows.some(r=>r.slot===actor&&r.status!=='released')||!rows&&!['p','q'].includes(actor))throw Error('Ponto de vista não selecionado ou liberado.');
+      this.cancel();this.actor=actor;return;
+    }
+    if(this.mode!=='dupla'||!['p','q'].includes(actor))throw Error('Troca disponível somente no modo dupla ou elenco.');this.cancel();this.actor=actor
+  }
   async nextPlan(){
     if(this.pending)return {status:'não alterado',reason:'Há uma proposta pendente. Confirme ou cancele antes da próxima etapa.'};
     if(!this.plan)return {status:'não alterado',reason:'Não há plano em curso.'};
@@ -415,7 +429,14 @@ export class Session {
     if(!p)throw Error('Nenhuma proposta pendente.');
     if(text!==confirmPhrase(p.action))throw Error('Confirmação explícita necessária.');
     if(this.actor!==p.actor){this.cancel();return {status:'recusado',reason:'Ator mudou; faça nova proposta.'}}
-    const current=await this.view();
+    let current;
+    try{current=await this.view()}catch(e){
+      // Release can commit before the response is delivered. The released
+      // slot cannot show a live view, but exact same-ID recovery is allowed.
+      const row=this.store.castSummary?.()?.find(r=>r.slot===p.actor&&r.actor===p.actorIdentity&&r.status==='released');
+      if(!p.attempted||p.action.kind!=='release-cast'||!row)throw e;
+      current={world:{actor:{id:p.actorIdentity}},needsDecision:false,revision:p.revision};
+    }
     const successionAck=p.attempted&&p.action.kind==='continue-lineage'&&current.world.actor.id===p.action.target;
     if(current.world.actor.id!==p.actorIdentity&&!successionAck){
       this.pending=null;this.plan=null;
@@ -429,6 +450,14 @@ export class Session {
     if(!r.ok){this.plan=null;return {status:'recusado',reason:r.reason}}
     if(p.inPlan&&this.plan){this.plan.index++;this.plan.waitingFor=p.id;}
     const accepted={status:r.replayed?'recuperado':'salvo',receipt:r.receipt,requestId:p.id,...(this.plan?{plan:this.planInfo()}: {})};
+    if(CAST_META(p.action)){
+      if(p.action.kind==='release-cast'){
+        const rows=this.store.castSummary?.()??[];
+        this.actor=rows.find(r=>r.status==='active'&&r.alive)?.slot??'p';
+        accepted.stopped='Ponto de vista liberado. Seleção atual: '+this.actor+'.';
+      }
+      return accepted;
+    }
     if(isLineageAction(p.action))return accepted;
     if(this.mode==='solo'){
       if(r.replayed)return {...accepted,stopped:'Pedido anterior recuperado; nenhum outro compromisso foi avançado automaticamente. Use :continuar se desejar retomar o compromisso atual.'};
@@ -487,7 +516,7 @@ export class Session {
           memory=await this.rival.reconstruct(structuredClone(q),structuredClone(history));
         }
         decision=await this.rival.choose(structuredClone(q),{memory,preview});
-        if(decision?.status==='action'&&validAction(decision.action)&&!isLineageAction(decision.action)&&(await preview(decision.action)).ok){chosen=structuredClone(decision.action);}
+        if(decision?.status==='action'&&validAction(decision.action)&&!isLineageAction(decision.action)&&!['enroll-cast','release-cast'].includes(decision.action.kind)&&(await preview(decision.action)).ok){chosen=structuredClone(decision.action);}
         else return {companionDecisions:count,stopped:'O segundo protagonista não encontrou decisão estratégica viável; retome depois ou em dupla.'};
       }else{
         for(const candidate of companionChoices(q,p.pending.dueDay-p.day))if(validAction(candidate)&&(await this.store.preview('q',candidate)).ok){chosen=candidate;break;}

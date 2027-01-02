@@ -19,6 +19,8 @@ export function canonicalJournalIndex(st,{
  strictRecord=r=>int(r.actionSchema,8,13),
  slotRecord=r=>r?.actionSchema===8||r?.actionSchema===13,
  carryLegacyPending=()=>false,
+ slots=SLOT,
+ metaAction=meta,
 }={}){
  if(!strictEnabled)return {legacyOnly:true};
  try{
@@ -28,7 +30,7 @@ export function canonicalJournalIndex(st,{
    sources.set(r.requestId,r);
    if(strictRecord(r))strict.push(r);
   }
-  for(const slot of SLOT){
+  for(const slot of slots){
    if(!Array.isArray(st.outcomes[slot]))return null;
    for(const o of st.outcomes[slot]){
     if(!rec(o))return null;
@@ -48,8 +50,8 @@ export function canonicalJournalIndex(st,{
   }
   let priorDay=null;
   for(const r of strict){
-   const hasSlot=slotRecord(r),slot=hasSlot?r.slot:r.actor,a=r.action,receipt=r.receipt,q=receipt?.queued,own=receipt?.completedOwn,o=outcomes.get(r.requestId),t=pending.get(r.requestId),isMeta=meta(a);
-   if(!SLOT.includes(slot)||!exact(receipt,['actor',...(hasSlot?['slot']:[]),'revision','day','queued','completedOwn'])||receipt.actor!==r.actor||hasSlot&&receipt.slot!==slot||!hasSlot&&r.slot!==undefined||receipt.revision!==r.expectedRevision+1||
+   const hasSlot=slotRecord(r),slot=hasSlot?r.slot:r.actor,a=r.action,receipt=r.receipt,q=receipt?.queued,own=receipt?.completedOwn,o=outcomes.get(r.requestId),t=pending.get(r.requestId),isMeta=metaAction(a);
+   if(!slots.includes(slot)||!exact(receipt,['actor',...(hasSlot?['slot']:[]),'revision','day','queued','completedOwn'])||receipt.actor!==r.actor||hasSlot&&receipt.slot!==slot||!hasSlot&&r.slot!==undefined||receipt.revision!==r.expectedRevision+1||
     !int(receipt.day,priorDay??0,st.world.day)||!exact(q,a.kind==='routine'?['kind','duration','startDay','plannedSteps','estimatedMaxDays']:['kind','duration','startDay'])||q.kind!==a.kind||!int(q.startDay,0,receipt.day)||!int(q.duration,isMeta?0:1,isMeta?0:36500)||
     priorDay!==null&&q.startDay!==priorDay||a.kind==='routine'&&(q.plannedSteps!==a.repeat||!int(q.estimatedMaxDays,q.duration,36500))||
     !Array.isArray(own)||own.length>1||!!o===!!t||own.length===1&&(!o||o.endDay>receipt.day||!same(own[0],o))||o&&(o.endDay<receipt.day||r.expectedRevision===st.revision-1)&&own.length!==1||

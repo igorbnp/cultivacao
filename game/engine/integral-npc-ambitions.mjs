@@ -226,6 +226,9 @@ function validProcureResult(s,t){
  const cost=Object.entries(expected).reduce((n,[k,v])=>n+site.trade.buy[k]*v,0);
  return exact(v,['type','actor','goods','coin','forFutureDays'])&&v.type==='npc-procured'&&v.actor===t.actor&&same(v.goods,expected)&&v.forFutureDays===true&&int(cost,1)&&v.coin===cost;
 }
+// A released viewpoint is again an autonomous citizen. Historical NPC work
+// may precede enrollment or follow release, never overlap a controlled interval.
+function castNPCOverlap(s,aid,t){const row=Object.values(s.cast?.slots??{}).find(v=>v.actor===aid);if(!row)return false;const end=t.endedAt??s.day+1;let start=null;for(const e of row.history){if(e.kind==='enrolled'||e.kind==='reactivated')start=e.day;else if(e.kind==='released'&&start!==null){if(t.startDay<e.day&&start<end)return true;start=null;}}return start!==null&&start<end;}
 export function validateNPCambitions(s){
  const z=s.society?.npcAmbitions;if(z===undefined)return true;
  try{
@@ -244,7 +247,7 @@ export function validateNPCambitions(s){
    if(t.target!==null&&(!s.actors[t.target]||t.target===t.actor))return false;
    const ordinal=Number(id.slice(z.prefix.length));if(id!==z.prefix+ordinal)return false;
    for(const aid of [t.actor,...(t.target?[t.target]:[])]){
-    const slotHistory=Object.values(s.controlSlots.slots).flatMap(v=>v.history).find(v=>v.actor===aid);if(slotHistory&&(t.status==='active'||t.endedAt>slotHistory.day||t.startDay>=slotHistory.day))return false;
+    const slotHistory=Object.values(s.controlSlots.slots).flatMap(v=>v.history).find(v=>v.actor===aid);if(slotHistory&&(t.status==='active'||t.endedAt>slotHistory.day||t.startDay>=slotHistory.day)||castNPCOverlap(s,aid,t))return false;
     const end=t.endedAt??s.day+1;if(t.startDay<(participants.get(aid)??-1))return false;participants.set(aid,end);
    }
    if(t.domain!=='journey'&&t.dueDay!==t.startDay+t.duration)return false;

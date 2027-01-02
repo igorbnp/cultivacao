@@ -58,6 +58,13 @@ linhagem rival exigir decisão, retome em dupla para autorizar manualmente;
 o piloto automático não escolhe herdeiro. Veja [DYNASTY.md](DYNASTY.md) e
 [HISTORY.md](HISTORY.md) para contratos, provas e limites.
 
+### Elenco controlável
+
+Em modo elenco explícito, selecione até 16 personagens vivos já existentes,
+autorize cada compromisso individualmente e acompanhe a fila de decisões.
+Use --new --modo elenco --cast ou retome um save adotado com --modo elenco.
+Veja [CAST.md](CAST.md) para seleção, observação, liberação, limites e provas.
+
 ### Modo solo e dupla
 
 No modo solo, o segundo protagonista recebe uma política limitada de

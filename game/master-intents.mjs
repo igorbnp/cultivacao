@@ -63,4 +63,4 @@ export function referencesVisible(action,view){
 }
 export function isDeprecatedAction(x){return ['send','join-sect','recruit','learn-method'].includes(x?.kind)||x?.kind==='study'&&Object.hasOwn(x,'mentor')}
 export function isLineageAction(x){return ['continue-lineage','retire-lineage'].includes(x?.kind)}
-export function isPlanSafeStep(x){return x?.kind!=='routine'&&!isDeprecatedAction(x)&&!isLineageAction(x)}
+export function isPlanSafeStep(x){return x?.kind!=='routine'&&!isDeprecatedAction(x)&&!isLineageAction(x)&&!['enroll-cast','release-cast'].includes(x?.kind)}

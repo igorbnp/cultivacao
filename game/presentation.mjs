@@ -62,6 +62,8 @@ export function outcome(o,view=null){
  else if(r.type==='gate-permit')desc=`Licença de despertar de ${r.gate} registrada até o dia ${r.expiry}. O portal ainda exige ativação física e custos próprios.`;
  else if(r.type==='gate-opened')desc=`Despertar de ${r.gate??'portal'} concluído. Travessia nominal de ${r.days} dias; consulte o ciclo antes de partir, a janela pode estar fechada.`;
  else if(r.type==='arrived')desc=`Chegou a ${knownName(view,r.site)} após ${r.days} dias.`;
+ else if(r.type==='cast-enrolled'||r.type==='cast-reactivated')desc='Ponto de vista '+r.slot+' atribuído à pessoa existente '+r.actor+'. Nenhuma posse, autoridade ou população foi criada.';
+ else if(r.type==='cast-released')desc='Ponto de vista '+r.slot+' liberado. A pessoa continua no mundo; compromissos autorizados dos outros são preservados.';
  else if(r.type==='lineage-continued')desc='Controle transferido para '+knownName(view,r.actor)+', geração '+r.generation+'. Nenhum nível, posse ou autoridade foi herdado automaticamente.';
  else if(r.type==='lineage-retired')desc='Linhagem encerrada definitivamente no dia '+r.retiredAt+'. O mundo continua; compromissos previamente autorizados do outro protagonista são preservados.';
  else if(r.type==='sect-duty-completed'||r.type==='sect-duty-interrupted')desc=`Dever da seita: ${r.days}/${r.plannedDays} dias; saldo de crédito ${r.creditChange}; prática ${r.practice}; moedas para a casa ${r.treasuryWage}.`+(r.culturalPractice?` Currículo ${r.culturalPractice.skill}; insumos ${r.culturalPractice.materials}; dias de recolhimento ${r.culturalPractice.retreatDays}.`:'')+(r.reason?' Interrompido: '+r.reason:'');
@@ -123,6 +125,8 @@ export function describeAction(x,view=null){
   case 'civic-petition':return `Pedir mandato no sítio ${x.site} por ${x.term} dias (depende de consentimento do conselho)`;
   case 'civic-grant':return `Solicitar auxílio de ${x.amount} de ${resourceNames[x.resource]??x.resource} no mandato ${x.petition}`;
   case 'civic-commission':return `Entregar ${x.amount} de ${resourceNames[x.resource]??x.resource} na jurisdição de ${x.petition}`;
+  case 'enroll-cast':return 'Selecionar ponto de vista de '+person(x.target)+' para o elenco (decisão administrativa, sem mudar a pessoa)';
+  case 'release-cast':return 'Liberar ponto de vista convidado; a pessoa volta às ações autônomas';
   case 'continue-lineage':return 'Continuar a linhagem com '+person(x.target)+' (sem transferência automática de posses, nível ou autoridade)';
   case 'retire-lineage':return 'Encerrar definitivamente esta linhagem';
   case 'talk':return `Conversar com ${person(x.target)} sobre ${x.topic}`;
@@ -210,7 +214,11 @@ export const help=`COMANDOS E INTENÇÕES
 :acoes        contrato de ações para intenções avançadas
 :cancelar     abandonar proposta sem agir
 :continuar    retomar tarefa pendente no modo solo
-:ator p|q     alternar protagonistas somente no modo dupla
+:ator p|q|cast-000001  alternar ponto de vista (dupla/elenco)
+:elenco       fila administrativa de compromissos no modo elenco
+:observar ID  observar ponto de vista selecionado sem agir
+:controlar NOME  propor adição de pessoa conhecida e presente ao elenco
+:liberar      propor liberação do ponto de vista convidado atual
 :sair         fechar; decisões aceitas permanecem gravadas
 
 Você pode agir por texto, por exemplo:
