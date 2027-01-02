@@ -1,0 +1,83 @@
+import { createInterface } from 'node:readline';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { createAdapter } from './engine/transport.mjs';
+import { Session, grammar } from './session.mjs';
+import { help, scene, journal, result, safeLine } from './presentation.mjs';
+import { openStore } from './store.mjs';
+
+const usage=`Cultivação — RPG textual de mundo persistente
+node game/play.mjs [--save /absolute/save.sqlite] [--seed 20270103]
+  [--genre xianxia|xuanhuan] [--prologue-years 16] [--modo solo|dupla]
+  [--actor p|q] [--provider ollama|openai-compatible --url http://127.0.0.1:11434 --model NOME]
+  [--import-from /absolute/legacy.json] [--new | --resume]
+  --help
+O save padrão é em ~/.local/share/cultivacao/saves/default.sqlite.
+Gênero, seed e prólogo só criam um jogo novo; ao retomar o motor preserva
+a partida existente. Não use o mesmo save em outra partida.
+Modelo externo não é usado automaticamente. Apenas endpoint local explícito.`;
+function options(argv){
+  const out=Object.create(null);
+  const allowed=['--save','--seed','--genre','--prologue-years','--modo','--actor','--provider','--url','--model','--import-from'];
+  for(let i=0;i<argv.length;){
+    if(['--new','--resume'].includes(argv[i])){if(Object.hasOwn(out,argv[i]))throw Error('Flag repetida.');out[argv[i++]]=true;continue;}
+    if(!allowed.includes(argv[i])||typeof argv[i+1]!=='string'||argv[i+1].startsWith('--')||Object.hasOwn(out,argv[i]))throw Error('Parâmetros inválidos. Use --help.');
+    out[argv[i]]=argv[i+1];i+=2;
+  }
+  if(out['--new']&&out['--resume'])throw Error('Escolha criar ou retomar, não ambos.');
+  if(out['--seed']!==undefined&&!/^\d+$/.test(out['--seed']))throw Error('Seed deve ser inteiro não negativo.');
+  if(out['--prologue-years']!==undefined&&!/^\d+$/.test(out['--prologue-years']))throw Error('Prólogo deve ser inteiro não negativo.');
+  for(const k of ['--seed','--prologue-years'])if(out[k]!==undefined&&!Number.isSafeInteger(Number(out[k])))throw Error('Número fora do limite.');
+  return out;
+}
+function output(s){process.stdout.write(String(s).split('\n').map(safeLine).join('\n')+'\n')}
+async function main(){
+  const argv=process.argv.slice(2);
+  if(argv.length===1&&argv[0]==='--help'){output(usage);return}
+  const opts=options(argv), playerMode=opts['--modo']??'solo',actor=opts['--actor']??'p';
+  if(!['solo','dupla'].includes(playerMode)||!['p','q'].includes(actor)||playerMode==='solo'&&actor!=='p')throw Error('Modo ou ator inválido.');
+  const providers=['--provider','--url','--model'], useModel=providers.some(k=>opts[k]!==undefined);
+  if(useModel&&!providers.every(k=>typeof opts[k]==='string'&&opts[k]))throw Error('Informe provedor, URL e modelo explicitamente.');
+  const model=useModel?createAdapter({provider:opts['--provider'],baseUrl:opts['--url'],model:opts['--model'],structured:false,maxInputBytes:262144,timeoutMs:120000}):null;
+  const home=path.join(homedir(),'.local','share','cultivacao','saves'), save=opts['--save']??path.join(home,'default.sqlite');
+  if(!path.isAbsolute(save))throw Error('O local do save deve ser absoluto.');
+  if(!opts['--save'])await fs.mkdir(home,{recursive:true,mode:0o700});
+  output(opts['--resume']?'Abrindo campanha existente...':'Abrindo campanha; uma nova origem simula a história de seu mundo e pode demorar.');
+  const store=await openStore({path:save,...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:'integrated',createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
+  try{
+    const session=new Session(store,{mode:playerMode,actor,model});
+    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases offline (sem IA).')+'\n'+(playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
+    if(typeof store.lastCommitted==='function'){
+      const last=await store.lastCommitted(actor);
+      if(last)output('Última decisão própria registrada: '+JSON.stringify(last.action)+', revisão '+last.receipt.revision+'. Use :ultimo para detalhes.');
+    }
+    const rl=createInterface({input:process.stdin,output:process.stdout,terminal:process.stdin.isTTY});
+    const prompt=()=>{if(process.stdin.isTTY)process.stdout.write(session.actor+'> ')};
+    try{prompt();for await(const raw of rl){
+      const text=raw.trim();
+      if(!text){prompt();continue}
+      if(text===':sair')break;
+      try{
+        if(text===':ajuda')output(help);
+        else if(text===':acoes')output(grammar);
+        else if(text===':ver')output(scene(await session.view()));
+        else if(text===':ficha')output(JSON.stringify((await session.view()).world.actor,null,2));
+        else if(text===':ultimo')output(JSON.stringify(await store.lastCommitted(session.actor),null,2));
+        else if(text===':diario')output(journal(await session.view()));
+        else if(text===':detalhes')output(JSON.stringify(await session.view(),null,2));
+        else if(text===':cancelar'){session.cancel();output('Proposta cancelada. Nenhum dia avançado.')}
+        else if(text===':continuar'){const r=await session.continueSolo();output(result({status:'continuação',...r},await session.view()))}
+        else if(/^:ator [pq]$/.test(text)){session.switchActor(text.at(-1));output(scene(await session.view()))}
+        else if(text==='SIM'||text==='AUTORIZO ROTINA'){
+          const r=await session.confirm(text);let view;try{view=await session.view()}catch{}
+          output(result(r,view));
+        }
+        else if(text.startsWith(':')&&!/^:a[cç][aã]o?\s+/iu.test(text))output('Comando desconhecido. Digite :ajuda. Nenhuma ação executada.');
+        else output(result(await session.propose(text)));
+      }catch(err){output('Não confirmado: '+(err?.message??'erro')+'. Consulte :ver para o estado atual.')}
+      prompt();
+    }}finally{rl.close()}
+  }finally{await store.close()}
+}
+main().catch(e=>{console.error(safeLine(e.message));process.exitCode=1});

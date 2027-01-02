@@ -3,3 +3,11 @@ coverage/
 .tmp/
 .DS_Store
 *.log
+# Local campaigns must be kept outside this repo; secondary defense.
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db-journal
+*.db-wal
+*.db-shm

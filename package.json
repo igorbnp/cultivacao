@@ -1,6 +1,6 @@
 {
   "name": "cultivacao",
-  "version": "0.2.0",
+  "version": "0.3.0-alpha.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,9 @@
     "test:sim": "node --test tests/simulator-world.test.mjs tests/simulator-rules.test.mjs tests/simulator-engine.test.mjs tests/simulator-acceptance.test.mjs tests/simulator-campaigns.test.mjs",
     "bench:sim": "node tests/simulator-performance.mjs",
     "test:sim:browser": "node tests/simulator-browser.mjs",
-    "stress:sim": "node tests/simulator-world-stress.mjs"
+    "stress:sim": "node tests/simulator-world-stress.mjs",
+    "play": "node game/play.mjs",
+    "test:rpg": "node --test --test-concurrency=2 game/session.test.mjs game/play.test.mjs game/store.test.mjs game/engine/*.test.mjs"
   },
   "engines": {
     "node": ">=22"
