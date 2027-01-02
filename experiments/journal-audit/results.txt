@@ -1,0 +1,15 @@
+✔ single DB atomic segment and checkpoint, old replay exact, conflicting/stale and duplicate ID reject (22.133314ms)
+✔ injected failure inside actual write transaction rolls back events, segment and checkpoint; reopen + retry (6.992628ms)
+✔ checkpoint cannot add invented state; wrong parent and sequence fail before commit (1.683451ms)
+✔ actor/time/parent indexes, private records and private parent redaction for unrelated viewer (3.119442ms)
+✔ offline stream verification rejects deleted and modified history, tampered checkpoint, duplicate orphan segment (13.171005ms)
+✔ player projection equal when hidden event changes global sequence/parent metadata (3.608481ms)
+✔ two actual DB handles serialize writers and reject stale second checkpoint; no partial rebase (8.212637ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 211.726607
