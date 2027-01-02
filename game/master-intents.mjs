@@ -58,10 +58,11 @@ export function visibleIdentifiers(view){
  walk(view);return ids;
 }
 export function referencesVisible(action,view){
+ if(action.kind==='clan-mission-close'&&!(view.clanMission?.records??[]).some(m=>m.id===action.mission&&m.status==='open'))return false;
  if(action.kind==='clan-answer-successor'&&!(view.clanSuccession??[]).some(c=>(c.nominations??[]).some(n=>n.id===action.offer&&n.candidate===view.world?.actor?.id&&n.status==='offered')))return false;
  if(action.kind==='clan-testify-death'&&!(view.clanSuccession??[]).some(c=>c.clan===action.clan&&(c.vacancies??[]).some(v=>v.leader===action.leader&&v.knownAt===null)))return false;
  const ids=visibleIdentifiers(view);
- return Object.entries(action).every(([k,v])=>!(refFields.has(k)||['civic-petition','regional-budget','regional-return-budget','clan-request-license'].includes(action.kind)&&k==='site'||action.kind==='geo-impose-closure'&&k==='route'||action.kind==='clan-testify-death'&&['clan','leader'].includes(k))||(typeof v==='string'&&ids.has(v)));
+ return Object.entries(action).every(([k,v])=>!(refFields.has(k)||['civic-petition','regional-budget','regional-return-budget','clan-request-license'].includes(action.kind)&&k==='site'||action.kind==='geo-impose-closure'&&k==='route'||action.kind==='clan-testify-death'&&['clan','leader'].includes(k)||action.kind==='clan-mission-provision'&&k==='destination'||action.kind==='clan-mission-close'&&k==='mission')||(typeof v==='string'&&ids.has(v)));
 }
 export function isDeprecatedAction(x){return ['send','join-sect','recruit','learn-method'].includes(x?.kind)||x?.kind==='study'&&Object.hasOwn(x,'mentor')}
 export function isLineageAction(x){return ['continue-lineage','retire-lineage'].includes(x?.kind)}
