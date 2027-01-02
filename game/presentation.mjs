@@ -32,7 +32,7 @@ export function scene(v,{compact=false}={}){
   const apprentice=(v.society?.opportunities?.apprenticeships??[]).map(j=>`  ${j.name} [${j.mentor}] — ${j.skill}; experiência ${j.progress}/${j.neededDays} dias.`);
   const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to}] — ${r.days} dia(s).`);
   const institutions=(v.society?.institutions??[]).map(i=>`  ${i.name??i.id} [${i.id}]`);
-  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
+  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
@@ -53,6 +53,14 @@ export function outcome(o,view=null){
    if(advice.sectOpportunities?.length)desc+=` ${advice.sectOpportunities.length} oportunidade(s) de serviço em seita conhecidas.`;
    if(advice.market)desc+=` Preços locais: ${resourceLine(advice.market)}.`;
  }
+ else if(r.type==='ruin-survey-empty')desc=`Após ${r.days} dias de investigação, não encontrou vestígios deste tipo de ruína no sítio ${r.site}.`;
+ else if(r.type==='ruin-discovered')desc=`Você encontrou vestígios da ruína ${r.case}. ${r.clue.description} Hipóteses compatíveis: ${r.clue.compatible.join(', ')}. Os caminhos ${r.leads.map(l=>l.site+' ('+l.days+' dias)').join(' e ')} levam a possíveis rastros; nenhuma conclusão foi verificada.`;
+ else if(r.type==='ruin-trace-inspected'||r.type==='ruin-witness-report')desc=`${r.type==='ruin-trace-inspected'?'Observei diretamente':'Relato atribuído a '+r.clue.witness}: ${r.clue.description} Compatível com: ${r.clue.compatible.join(', ')}. ${r.scope}`;
+ else if(r.type==='ruin-hypothesis-tested')desc=`Hipótese ${r.hypothesis}: ${r.status==='verified'?'verificada':r.status==='contradicted'?'contradita':'inconclusiva'}. ${r.scope} Materiais gastos: ${r.materials}.`;
+ else if(r.type==='ruin-relic-recovered')desc=`Custódia física recuperada de ${r.case}: ${resourceLine(r.goods)}. O local agora não contém nova relíquia.`;
+ else if(r.type==='gate-surveyed')desc=`Levantamento de ${r.gate} concluído no extremo ${r.endpoint}; destino identificado: ${r.destination}. Travessia nominal de ${r.days} dias. Não concedeu licença nem despertou o portal.`;
+ else if(r.type==='gate-permit')desc=`Licença de despertar de ${r.gate} registrada até o dia ${r.expiry}. O portal ainda exige ativação física e custos próprios.`;
+ else if(r.type==='gate-opened')desc=`Despertar de ${r.gate??'portal'} concluído. Travessia nominal de ${r.days} dias; consulte o ciclo antes de partir, a janela pode estar fechada.`;
  else if(r.type==='arrived')desc=`Chegou a ${knownName(view,r.site)} após ${r.days} dias.`;
  else if(r.type==='lineage-continued')desc='Controle transferido para '+knownName(view,r.actor)+', geração '+r.generation+'. Nenhum nível, posse ou autoridade foi herdado automaticamente.';
  else if(r.type==='lineage-retired')desc='Linhagem encerrada definitivamente no dia '+r.retiredAt+'. O mundo continua; compromissos previamente autorizados do outro protagonista são preservados.';
@@ -126,6 +134,11 @@ export function describeAction(x,view=null){
   case 'basket':return `Abastecer: ${resourceLine(Object.fromEntries(Object.entries(x).filter(([k])=>k!=='kind')))}`;
   case 'travel':return `Viajar para ${person(x.to)}`;
   case 'cultivate':return `Praticar ${x.discipline} por ${x.days} dias`;
+  case 'survey-ruins':return 'Investigar vestígios no centro regional';
+  case 'inspect-trace':return `Examinar fisicamente o rastro de ${x.case}`;
+  case 'interview-witness':return `Conversar com ${person(x.witness)} diante do rastro de ${x.case}`;
+  case 'test-hypothesis':return `Confrontar a hipótese ${x.hypothesis} com as pistas de ${x.case}`;
+  case 'recover-relic':return `Recuperar a custódia física da ruína ${x.case}`;
   case 'request-mentor':return `Solicitar formação ${x.skill} com ${person(x.mentor)} por ${x.days} dias`;
   case 'apply-admission':return `Candidatar-se à instituição ${person(x.institution)}, via ${x.route}`;
   default:return safeLine(stringify(x));
@@ -146,7 +159,20 @@ function observationText(r){
    const a=f['world.actor'];lines.push(`${a.name}: saúde ${a.hp}/${a.maxHp}, energia ${a.energy}/${a.maxEnergy}, nível ${a.rank}. ${resourceLine(a.inventory)}`);
  }
  if(Object.hasOwn(f,'recentOutcomes'))lines.push((f.recentOutcomes??[]).slice(-6).map(o=>outcome(o)).join('\n')||'Nenhum desfecho recente registrado.');
- const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes']);
+ if(Object.hasOwn(f,'mystery')){
+   const m=f.mystery;
+   if(!m.cases?.length)lines.push('Nenhum mistério próprio descoberto. '+String(m.surveys?.length??0)+' levantamento(s) registrado(s).');
+   for(const c of m.cases??[]){
+     const label=id=>c.hypotheses.find(h=>h.id===id)?.label??id;
+     lines.push(`\n${c.id} • origem ${c.origin}`,c.verified?'Conclusão verificada: '+label(c.conclusion):'Conclusão não verificada. Compatibilidades atuais: '+c.candidates.map(label).join(' ou '));
+     for(const clue of c.clues)lines.push(`  Dia ${clue.day}, ${clue.site} — ${clue.source==='witness'?'relato de '+clue.witness:'observação direta'}: ${clue.description} Compatível com: ${clue.compatible.map(label).join(' ou ')}.`);
+     for(const lead of c.leads)lines.push(`  Rastro possível pela estrada ${lead.route} → ${lead.site} (${lead.days} dias nominais).`);
+     for(const a of c.attempts)lines.push(`  Dia ${a.day}: hipótese ${label(a.hypothesis)} — ${{inconclusive:'inconclusiva',contradicted:'contradita',verified:'verificada'}[a.status]}.`);
+     if(Object.hasOwn(c,'cacheAvailable'))lines.push(c.cacheAvailable?'Custódia física disponível aqui.':'Nenhuma reserva recuperável neste local.');
+     if(c.ownRecovery)lines.push('Recuperação própria registrada: '+resourceLine(c.ownRecovery.goods)+'.');
+   }
+ }
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery']);
  const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');
@@ -199,7 +225,12 @@ Você pode agir por texto, por exemplo:
   ver recuperação / pedir recuperação por N dias [com autorização ID]
   autorizar recuperação de [pessoa presente] por N dias
   ver linhagem / continuar linhagem com [ID conhecido] / encerrar linhagem
-  ver pactos / ver portais / ver correio
+  ver pactos / ver portais / ver correio / ver licenças de passagem
+  mapear portal [ID local] / solicitar licença para portal [ID levantado]
+  despertar portal [ID local] / viajar para [destino de caminho visível]
+  investigar ruínas / ver mistérios / examinar rastro de [ID]
+  entrevistar [pessoa local] sobre [ID] / testar hipótese [nome] no [ID]
+  recuperar relíquia de [ID] (somente após confirmação e retorno físico)
   projetar "Compasso das Brumas" na oficina-1 para calibrar cerâmica, com estrutura 3 e guia 2, por 8 dias (regras criativas)
   ver projetos / artefatos
   ver deveres / ver currículo / servir a seita como [ofício] por N dias
