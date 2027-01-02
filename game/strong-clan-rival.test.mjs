@@ -8,9 +8,11 @@ import {fileURLToPath} from 'node:url';
 import {createScenario,validateScenario} from './scenario.mjs';
 import {makeMacroWorld} from './fixtures/macro-scenario.mjs';
 import {createCampaign} from './engine/integral-engine.mjs';
+import {ensureActorSite,reconcileLocality} from './engine/integral-locality.mjs';
+import {resourceLedgerDelta,populationLedgerDelta} from './engine/integral-wide-ledger.mjs';
 import {totals,populationTotal} from './engine/integral-world.mjs';
 import {chooseRivalAction,reconstructRivalMemory,rankRivalCandidates} from './rival-planner.mjs';
-import {strongClanLeader,strongClanAllows,rankStrongClanCandidates} from './strong-clan-rival.mjs';
+import {strongClanLeader,strongClanAllows,rankStrongClanCandidates,canRequestAudience,AUDIENCE_RENEWAL_COOLDOWN_DAYS} from './strong-clan-rival.mjs';
 const spec=validateScenario({scenario:'two-great-clans',scenarioNamed:128,createOnly:true});
 const actualOptions={prologueYears:0,ruleset:'dynasty-livelihood-civic-npc-v1',wideLedger:true,creative:true,culturePractice:true,mystery:true,regional:true,clans:true,cast:true,geopolitics:true,clanSuccession:true,clanMission:true,civicMerit:true};
 const choose=async (g,slot)=>{const c=g.controller(slot),v=c.view(),m=reconstructRivalMemory(v,g.actorHistory(slot));return chooseRivalAction(v,{memory:m,preview:x=>c.preview(x)});};
@@ -65,4 +67,62 @@ test('small actual CLI rival sustains independent institutions, no Q plan leakag
   let s=await openStore({path:file,resumeOnly:true});const p=s.view('p'),q=s.view('q'),own=s.actorHistory('q');assert.equal(p.day,9);assert.equal(q.day,9);assert.equal(p.recentOutcomes.length,1);assert.equal(q.civic.services.length,2);assert.notEqual(q.civic.services[0].day,q.civic.services[1].day);assert.ok(q.clans.branches.find(b=>b.local).officer!==q.world.actor.id);assert.ok(q.progression.surveys.length);assert.ok(q.clanSuccession[0].nominations.length);assert.ok(own.decisions.every(d=>d.receipt.actor===q.world.actor.id));assert.ok(!own.decisions.some(d=>d.action.kind.startsWith('offer-rivalry')));const m=reconstructRivalMemory(q,own);const plan=rankRivalCandidates(q,{memory:m});s.close();
   s=await openStore({path:file,resumeOnly:true});assert.deepEqual(s.view('q'),q);assert.deepEqual(rankRivalCandidates(s.view('q'),{memory:reconstructRivalMemory(s.view('q'),s.actorHistory('q'))}),plan);s.close();
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+function authoredBorder(){const w=makeMacroWorld({namedPerClan:128,genre:'xuanhuan'}).world,gate=w.routes['gate-0-1'];for(const who of ['p','q']){const a=w.actors[who],polity=w.regions[a.region].polity,t=w.society.institutions['government-'+polity];t.region=a.region;t.site=a.site;t.influence={[a.region]:70};t.siteInfluence={[a.site]:70};for(const id of t.members){const b=w.actors[id];b.region=a.region;ensureActorSite(w,b,a.site);}for(const [x,y]of [[who,t.leader],[t.leader,who]]){const b=w.actors[y];w.society.contacts[x]??={};w.society.contacts[x][y]={name:b.name,site:b.site,region:b.region,seenAt:0};w.society.relations[x+':'+y]=35;}}
+ // Authored historical awakened gate and short physical route, not a claim
+ // of prior earned awakening. The real genre calendar and passage still run.
+ gate.open=true;gate.days=3;reconcileLocality(w);return w;}
+
+test('audience retry policy requires exactly one unanswered local expiration with real elapsed cooldown',()=>{
+ const v={day:42,world:{actor:{id:'me'},site:{id:'hub'}},geopolitics:{audiences:[]}},i={id:'arrival',site:'hub',visitor:'me',status:'admitted'},row={incident:i.id,site:i.site,visitor:'me',host:'host',status:'expired',expiresAt:20,closedAt:21};
+ assert.equal(canRequestAudience(v,i,'host',0),true);
+ assert.equal(canRequestAudience(v,i,'host',1),false,'accepted history without local closure is insufficient');
+ v.geopolitics.audiences=[row];
+ assert.equal(canRequestAudience(v,i,'host',0),true,'canonical projected record compensates for trimmed memory');
+ assert.equal(AUDIENCE_RENEWAL_COOLDOWN_DAYS,21);
+ v.day=41;assert.equal(canRequestAudience(v,i,'host',1),false);
+ v.day=42;assert.equal(canRequestAudience(v,i,'host',1),true);
+ for(const patch of [{status:'offered'},{status:'declined'},{status:'active'},{status:'revoked'},{answeredAt:19},{receipt:{}},{closedAt:20},{visitor:'other'},{site:'elsewhere'},{host:'other'}]){
+  v.geopolitics.audiences=[{...row,...patch}];assert.equal(canRequestAudience(v,i,'host',1),false,JSON.stringify(patch));
+ }
+ v.geopolitics.audiences=[row,{...row}];assert.equal(canRequestAudience(v,i,'host',1),false);
+ v.geopolitics.audiences=[row];assert.equal(canRequestAudience(v,i,'host',2),false);
+});
+
+test('actual strong-clan diplomatic renewal after unanswered expiry, current resources and separate consent',{timeout:180000},()=>{
+ const g=createCampaign({...actualOptions,world:authoredBorder(),regionalMerit:true,rivalrySeries:true}),p=g.controller('p'),q=g.controller('q'),before=g.save().world;
+ let seq=0;
+ function go(G,k,x){const c=G.controller(k),pre=c.preview(x);assert.ok(pre.ok,JSON.stringify({k,x,pre,day:c.view().day}));return commit(G,k,x,'strong-renewal-'+(++seq));}
+ function keep(G,k,days=1){return go(G,k,{kind:'live',days});}
+ function act(G,k,x){const c=G.controller(k),other=k==='p'?'q':'p';go(G,k,x);let n=0;while(c.view().pending){assert.ok(++n<100);assert.ok(G.controller(other).view().needsDecision);keep(G,other,Math.max(1,c.view().pending.dueDay-G.summary().day));}return c.view().recentOutcomes.at(-1)?.result;}
+ act(g,'p',{kind:'scan-vein'});act(g,'p',{kind:'survey-gate',gate:'gate-0-1'});while(g.summary().day<31)act(g,'p',{kind:'live',days:31-g.summary().day});const hq=p.view().clans.branches.find(b=>b.site===p.view().clans.headquarters);
+ act(g,'p',{kind:'geo-request-credential',gate:'gate-0-1',branch:hq.id,purpose:'audience'});let n=0;while(!p.view().geopolitics.credentials.some(x=>x.status==='accepted')){assert.ok(++n<20);act(g,'p',{kind:'live',days:1});}
+ while(!p.view().logistics.gates[0].open){assert.ok(++n<30);act(g,'p',{kind:'live',days:Math.max(1,p.view().logistics.gates[0].calendar.nextOpenDay-g.summary().day)});}
+ assert.equal(act(g,'p',{kind:'travel',to:q.view().world.actor.site}).type,'arrived');
+ let incident=p.view().geopolitics.incidents.find(x=>x.kind==='border-arrival');
+ while(!['inspection','admitted'].includes(incident.status)){assert.ok(++n<40);act(g,'p',{kind:'live',days:1});incident=p.view().geopolitics.incidents.find(x=>x.kind==='border-arrival');}
+ if(incident.status==='inspection')act(g,'p',{kind:'geo-answer-border',incident:incident.id,answer:'comply'});
+ const proposals=G=>{const v=G.controller('p').view(),m=reconstructRivalMemory(v,G.actorHistory('p'));return rankStrongClanCandidates(v,m).filter(x=>x.action.kind==='geo-request-audience'&&x.action.target==='q');};
+ assert.equal(proposals(g).length,1);const first=proposals(g)[0].action;
+ // Both participants independently consume actual time; host does not answer.
+ go(g,'q',{kind:'cultivate',discipline:'spirit',days:28});go(g,'p',first);
+ let n2=0;while(g.summary().day<q.view().pending?.dueDay&&q.view().pending){assert.ok(++n2<40);assert.equal(proposals(g).length,0);keep(g,'p',1);}
+ const expired=p.view().geopolitics.audiences.find(x=>x.host==='q');assert.equal(expired.status,'expired');assert.equal(expired.answeredAt,undefined);
+ const prefix=g.save().journal,raw=g.saveJSON(),eligible=expired.closedAt+AUDIENCE_RENEWAL_COOLDOWN_DAYS;
+ assert.equal(createCampaign({saveJSON:raw}).saveJSON(),raw);
+ while(g.summary().day<eligible-1)act(g,'p',{kind:'live',days:eligible-1-g.summary().day});assert.equal(proposals(g).length,0);
+ act(g,'p',{kind:'live',days:1});assert.equal(g.summary().day,eligible);
+ const next=proposals(g)[0].action,prices=p.view().society.opportunities.market.prices;
+ assert.equal(next.coin,next.food*prices.food+next.water*prices.water);assert.ok(next.coin<=p.view().world.actor.inventory.coin-100);
+ assert.ok(p.preview(next).ok);const made=act(g,'p',next);assert.equal(made.type,'geo-audience-requested');assert.notEqual(made.audience,expired.id);
+ const offered=g.saveJSON();
+ for(const answer of ['accept','decline']){
+  const h=createCampaign({saveJSON:offered}),out=act(h,'q',{kind:'geo-answer-audience',audience:made.audience,answer});assert.equal(out.status,answer==='accept'?'active':'declined');
+  if(answer==='accept')assert.equal(out.coin,next.coin);
+  assert.equal(proposals(h).length,0);const after=h.save();assert.deepEqual(after.journal.slice(0,prefix.length),prefix);
+  for(const k of Object.keys(totals(before)))assert.equal(BigInt(totals(after.world)[k])-BigInt(totals(before)[k]),resourceLedgerDelta(before.metrics,after.world.metrics,k));
+  assert.equal(BigInt(populationTotal(after.world))-BigInt(populationTotal(before)),populationLedgerDelta(before.metrics,after.world.metrics));
+  assert.equal(createCampaign({saveJSON:h.saveJSON()}).saveJSON(),h.saveJSON());
+ }
 });
