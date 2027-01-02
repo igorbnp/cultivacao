@@ -1,13 +1,14 @@
+import {adoptWideLedger,ledgerInteger} from './integral-wide-ledger.mjs';
 import assert from 'node:assert/strict';import {test} from 'node:test';
 import {createWorld,advanceWorld,totals,populationTotal,validateWorld} from './integral-world.mjs';
 import {siteFor,localRoute,validateLocality} from './integral-locality.mjs';
 import {prepareGather,completeGather,projectGather,validateGather} from './integral-gathering.mjs';
 import {ecology} from './genre.mjs';
 let counter=0;
-function fixture(genre='xianxia',seed=42){const s=createWorld({seed,genre});for(const k of ['p','q']){const a=s.actors[k],site=siteFor(s,a);a.bornAt=-18*365;for(const r of ['food','water']){site.stock[r]-=500;a.inventory[r]+=500;}a.skills.hauling=9;a.skills.medicine=9;a.skills.cultivation=9;a.skills.craft=9;}return s;}
+function fixture(genre='xianxia',seed=42){const s=createWorld({seed,genre});if(process.env.CULTIVACAO_WIDE_LEDGER==='1')adoptWideLedger(s,0);for(const k of ['p','q']){const a=s.actors[k],site=siteFor(s,a);a.bornAt=-18*365;for(const r of ['food','water']){site.stock[r]-=500;a.inventory[r]+=500;}a.skills.hauling=9;a.skills.medicine=9;a.skills.cultivation=9;a.skills.craft=9;}return s;}
 const begin=(s,aid,x)=>{const p=prepareGather(s,aid,x);assert.ok(p.ok,JSON.stringify(p));const ctx={...p,startDay:s.day,requestId:'g-'+(++counter)};advanceWorld(s,p.duration);return ctx;};
 function run(s,aid,x){const c=begin(s,aid,x),r=completeGather(s,aid,x,c);assert.ok(r.ok,JSON.stringify(r));return {r,c};}
-function ledger(s,initial,pop){const v=totals(s);for(const k of Object.keys(v))assert.equal(v[k]-initial[k],s.metrics.created[k]-s.metrics.consumed[k]-s.metrics.lost[k],k);assert.equal(populationTotal(s)-pop,s.metrics.births-s.metrics.deaths);assert.ok(validateWorld(s)&&validateLocality(s)&&validateGather(s));}
+function ledger(s,initial,pop){const v=totals(s);for(const k of Object.keys(v))assert.equal(BigInt(v[k])-BigInt(initial[k]),ledgerInteger(s.metrics.created[k])-ledgerInteger(s.metrics.consumed[k])-ledgerInteger(s.metrics.lost[k]),k);assert.equal(BigInt(populationTotal(s))-BigInt(pop),ledgerInteger(s.metrics.births)-ledgerInteger(s.metrics.deaths));assert.ok(validateWorld(s)&&validateLocality(s)&&validateGather(s));}
 test('actual local finite minerals, shared depth, no resource mint until extraction and no remote use',()=>{const s=fixture(),initial=totals(s),pop=populationTotal(s),a=s.actors.p,site=siteFor(s,a),stock=site.stock.materials,j=JSON.stringify(s);assert.equal(projectGather(s,'p').deposits.length,0);assert.equal(JSON.stringify(s),j);assert.equal(prepareGather(s,'p',{kind:'gather',deposit:site.id+':materials',days:1}).ok,false);
  const before=a.inventory.materials,source=run(s,'p',{kind:'prospect',resource:'materials'}).r.deposit;assert.ok(source.capacity>0);assert.equal(a.inventory.materials,before);assert.equal(projectGather(s,'q').deposits.length,0);assert.equal(prepareGather(s,'q',{kind:'gather',deposit:source.id,days:1}).ok,false);
  let taken=0;while(projectGather(s,'p').deposits[0].remaining){a.energy=100;a.hp=100;const {r,c}=run(s,'p',{kind:'gather',deposit:source.id,days:7});taken+=r.amount;const after=JSON.stringify(s);assert.deepEqual(completeGather(s,'p',{kind:'gather',deposit:source.id,days:7},c),r);assert.equal(JSON.stringify(s),after);}

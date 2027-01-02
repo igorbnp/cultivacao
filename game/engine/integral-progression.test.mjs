@@ -1,10 +1,11 @@
+import {adoptWideLedger,ledgerInteger} from './integral-wide-ledger.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as W from './integral-world.mjs';
 import {initLocality,siteFor,ensureActorSite,hubSiteId} from './integral-locality.mjs';
 import {initSociety} from './integral-society.mjs';
 import {initProgression,prepareProgression,completeProgression,tickProgression,projectProgression,validateProgression} from './integral-progression.mjs';
-const world=()=>{const s=W.createWorld({seed:42});initLocality(s);initSociety(s);initProgression(s);return s;};
+const world=()=>{const s=W.createWorld({seed:42});if(process.env.CULTIVACAO_WIDE_LEDGER==='1')adoptWideLedger(s,0);initLocality(s);initSociety(s);initProgression(s);return s;};
 const site=(s,a)=>siteFor(s,a);
 const locate=(s,a,b)=>{a.region=b.region;if(b.site!==undefined)a.site=b.site;};
 const funds=(s,a,resources)=>{const l=site(s,a);for(const [k,n]of Object.entries(resources)){assert.ok(l.stock[k]>=n);l.stock[k]-=n;a.inventory[k]+=n;}};
@@ -64,9 +65,9 @@ test('hostile rivalry is adult same-site only, independently answered and withdr
 });
 test('abstract hostile round may kill a fragile participant, with single canonical demographic death',()=>{
  const s=world(),a=s.actors.q,b=s.actors.p;locate(s,b,a);a.bornAt=-20*365;b.bornAt=-20*365;b.hp=1;
- const before=W.populationTotal(s),deaths=s.metrics.deaths;
+ const before=W.populationTotal(s),deaths=ledgerInteger(s.metrics.deaths);
  const o=act(s,'q',{kind:'offer-rivalry',target:'p',discipline:'body'}).result.offer;
  const r=act(s,'p',{kind:'respond-rivalry',offer:o,stance:'engage'});assert.equal(r.result.type,'rivalry-resolved');assert.equal(b.alive,false);assert.equal(b.hp,0);assert.ok(a.hp>0&&a.hp<100);assert.equal(r.result.winner,'q');
- assert.equal(W.populationTotal(s),before-1);assert.equal(s.metrics.deaths,deaths+1);assert.equal(W.killActor(s,'p','repeat'),false);assert.equal(s.metrics.deaths,deaths+1);
+ assert.equal(W.populationTotal(s),before-1);assert.equal(ledgerInteger(s.metrics.deaths),deaths+1n);assert.equal(W.killActor(s,'p','repeat'),false);assert.equal(ledgerInteger(s.metrics.deaths),deaths+1n);
  assert.equal(prepareProgression(s,'p',{kind:'respond-rivalry',offer:o,stance:'engage'}).ok,false);assert.ok(validateProgression(s));
 });

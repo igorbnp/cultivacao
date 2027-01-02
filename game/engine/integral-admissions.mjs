@@ -1,3 +1,4 @@
+import {addResource,canAddResource} from './integral-wide-ledger.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** Integrated, day-scheduled institutions. The central campaign clock is the only clock.
  * Old saves have no admission ledger; migration is explicit on first new action.
@@ -32,7 +33,7 @@ const runKey=t=>'run-'+createHash('sha256').update(t.requestId).digest('hex');
 const book=s=>s.admissions;
 const isPlayer=(s,k)=>isControlledActor(s,k);
 const move=(a,b,k,n)=>{if(!int(a[k],n)||!int(b[k],0,Number.MAX_SAFE_INTEGER-n))return false;a[k]-=n;b[k]+=n;return true};
-const spend=(s,a,k,n)=>{if(!int(a[k],n)||!int(s.metrics.consumed[k]+n))return false;a[k]-=n;s.metrics.consumed[k]+=n;return true};
+const spend=(s,a,k,n)=>{if(!int(a[k],n)||!canAddResource(s,'consumed',k,n))return false;a[k]-=n;addResource(s,'consumed',k,n);return true};
 function relation(s,a,b,delta,cause){for(const k of [a+':'+b,b+':'+a]){s.society.relations[k]=Math.min(100,Math.max(-100,(s.society.relations[k]??0)+delta));const m=s.society.relationshipMemory[k]??=[];m.push({day:s.day,cause,delta});if(m.length>20)m.shift();}}
 function result(s,a,type,data={}){emit(s,type,{actor:a.id,region:a.region,site:a.site,public:false,audience:[a.id],...data});return {ok:true,result:{type,...data}}}
 function bindProfiles(s){for(const t of Object.values(s.society.institutions)){if(t.kind!=='sect'||t.status!=='active'||t.cultureProfile)continue;assignCultureProfile(s,t.id,{genre:s.genreProfile?.id??'xianxia',source:t.foundedAt===s.day?'creation':'migration'});}}
