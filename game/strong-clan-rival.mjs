@@ -6,7 +6,7 @@ const cmp=(a,b)=>String(a)<String(b)?-1:String(a)>String(b)?1:0;
 const minRations=a=>Math.min(num(a.inventory.food),num(a.inventory.water));
 const known=(v,k)=>Object.hasOwn(v.society?.contacts??{},k);
 const local=v=>v.world?.site?.id;
-function expeditionRations(g,day){
+export function expeditionRations(g,day){
  // Own observation of the seasonal gate only. Budget a possible return
  // and time at destination, not a promise of admission or actual return.
  const d=num(g.nominalDays),c=g.calendar;
@@ -20,7 +20,15 @@ export function strongClanLeader(v){
  const a=v.world?.actor,c=v.clans;
  return !!a&&a.rank>=4&&c?.identity?.leader===a.id&&c.identity.id===a.faction&&c.identity.role==='leader'&&list(c.branches).length>=2;
 }
-export function strongClanAllows(v,x){
+/** Advisory itinerary guard only; the engine retains human freedom. */
+export function missionTravelAllowed(v,x,pre=null){
+ if(x.kind!=='travel')return true;
+ const a=v.world?.actor,site=local(v),mission=list(v.clanMission?.records).find(m=>m.actor===a?.id&&m.site===site&&m.purpose==='expedition'&&m.status==='open'&&!m.performed&&m.expiresAt>v.day);
+ if(!mission)return true;
+ const days=pre?.duration??list(v.world?.routes).find(r=>(r.toSite??r.to)===x.to)?.days;
+ return x.to===mission.destination&&!(Number.isSafeInteger(days)&&days>mission.expiresAt-v.day);
+}
+export function strongClanAllows(v,x,pre=null){
  if(!strongClanLeader(v))return true;
  // A personal quarrel is not a state's command. This policy maintains a
  // diplomatic posture; responds to actual offers by withdrawing, not killing.
@@ -28,6 +36,7 @@ export function strongClanAllows(v,x){
  if(['offer-rivalry','offer-rivalry-series','rivalry-series-round'].includes(x.kind)||x.kind==='respond-rivalry'&&x.stance!=='withdraw')return false;
  if(x.kind==='travel'){
   const a=v.world.actor,site=local(v),g=list(v.logistics?.gates).find(g=>g.to===x.to);
+  if(!missionTravelAllowed(v,x,pre))return false;
   const latest=list(v.geopolitics?.incidents).filter(i=>i.site===site&&i.asOf<=v.day&&i.observedAt<=v.day&&i.visitor===a.id&&['border-arrival','unverified-arrival'].includes(i.kind)).sort((u,w)=>w.observedAt-u.observedAt||cmp(u.id,w.id))[0];
   if(latest&&['observed','inspection','obstructed'].includes(latest.status))return false;
   const localHQ=list(v.clans.branches).find(b=>b.local&&b.site===v.clans.headquarters);

@@ -4,7 +4,8 @@
  * deadline, hidden NPC stats, model prose or other protagonist state is needed.
  * This is a planner, not authority: every action still goes through the game.
  */
-import {strongClanLeader,strongClanAllows,rankStrongClanCandidates} from "./strong-clan-rival.mjs";
+import {strongClanLeader,strongClanAllows,rankStrongClanCandidates,expeditionRations} from "./strong-clan-rival.mjs";
+import {chooseOriginJourney} from "./origin-credential-journey.mjs";
 const VERSION=1, MAX_SITES=256, MAX_RECORDS=48, MAX_COOLDOWNS=96;
 const R=['food','water','coin','materials','essence'];
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -139,6 +140,7 @@ const paidKinds=new Set(['work','apprentice','sect-duty']);
 function safeDuration(view,action,pre){
  const a=ownActor(view),d=pre.duration;
  if(!int(d,1,36500))return false;
+ if(action.kind==='travel'&&strongClanLeader(view)&&!strongClanAllows(view,action,pre))return false;
  if(paidKinds.has(action.kind))return d<=a.energy;
  if(action.kind==='clan-mission-provision'&&strongClanLeader(view))return ['food','water'].every(k=>a.inventory[k]+num(pre.quote?.provided?.[k])>=d);
  if(action.kind==='sect-recovery')return d<=7&&pre.sect===a.faction&&pre.estimated?.ok===true&&['food','water'].every(k=>int(pre.estimated.shortage?.[k],0,d)&&a.inventory[k]+pre.estimated.shortage[k]>=d);
@@ -418,11 +420,17 @@ function emergencySafe(view,action,pre){
  * No fallback time skip on refusal. Optional model policy is intentionally not
  * wired: a future model can rank the same candidate list but cannot add effects.
  */
-export async function chooseRivalAction(view,{memory=null,preview,maxPreviews=28}={}){
+export async function chooseRivalAction(view,{memory=null,history=null,preview,maxPreviews=28}={}){
  if(typeof preview!=='function'||!int(maxPreviews,1,64))throw TypeError('Actor-scoped preview required.');
  const plan=rankRivalCandidates(view,{memory}),m=plan.memory,exam=nextExam(view),horizon=exam?exam.examDay-view.day:36500,examReserve=exam&&horizon>0&&horizon<=30?Math.max(1,num(exam.examDuration))+1:0,attempts=[];
  let count=0;
  const check=async action=>{if(++count>maxPreviews)return null;const p=await preview(clone(action));if(!rec(p)||typeof p.ok!=='boolean')throw Error('Invalid authoritative preview.');return p;};
+ // Existing urgent duties and legal responses take priority. Journey uses
+ // a bounded subset of the same scoped preview budget, never extra calls.
+ if(strongClanLeader(view)&&history&&(!exam||horizon>180)&&!(plan.candidates[0]?.score>=2080)&&maxPreviews>2){
+   const d=await chooseOriginJourney(view,{memory:m,history,preview:check,maxPreviews:Math.min(10,maxPreviews-2),allows:strongClanAllows,expeditionRations});
+   if(d?.status==='action'){m.goal=d.goal;return {...d,profile:plan.profile};}
+ }
  const reserve=Math.min(5,Math.max(0,maxPreviews-1));
  for(const c of plan.candidates){
   if(count>=maxPreviews-reserve)break;

@@ -602,13 +602,14 @@ export class Session {
           if(!await matches())return stale;
           return structuredClone(quote);
         };
-        let memory=structuredClone(this.rivalMemory);
+        let memory=structuredClone(this.rivalMemory), ownHistory=null;
         if(typeof this.rival.reconstruct==='function'){
           const history=await this.store.actorHistory('q',{limit:512});
           if(history?.actor!==q.world.actor.id||history.revision!==q.revision||history.day!==q.day)return {companionDecisions:count,stopped:'A campanha mudou durante o planejamento; retome a decisão.'};
+          if(this.rival.usesOwnHistory===true)ownHistory=structuredClone(history);
           memory=await this.rival.reconstruct(structuredClone(q),structuredClone(history));
         }
-        decision=await this.rival.choose(structuredClone(q),{memory,preview});
+        decision=await this.rival.choose(structuredClone(q),{memory,preview,...(ownHistory?{history:ownHistory}:{})});
         if(decision?.status==='action'&&validAction(decision.action)&&!isLineageAction(decision.action)&&!['enroll-cast','release-cast'].includes(decision.action.kind)&&(!['offer-rivalry-series','rivalry-series-round','withdraw-rivalry-series'].includes(decision.action.kind)||this.rival.allowSeries===true&&decision.action.kind!=='offer-rivalry-series')&&(await preview(decision.action)).ok){chosen=structuredClone(decision.action);}
         else return {companionDecisions:count,stopped:'O segundo protagonista não encontrou decisão estratégica viável; retome depois ou em dupla.'};
       }else{
