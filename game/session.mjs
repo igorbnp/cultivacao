@@ -442,7 +442,7 @@ export class Session {
     return this.prepareStep(view,v.action,false);
   }
   async prepareStep(view,x,inPlan){
-    if(['offer-rivalry-series','rivalry-series-round','withdraw-rivalry-series'].includes(x.kind)&&(!['dupla','elenco'].includes(this.mode)||inPlan))return {status:'recusado',reason:'Série exige escolhas independentes, uma por vez, em modo dupla ou elenco.'};
+    if(['offer-rivalry-series','rivalry-series-round','withdraw-rivalry-series'].includes(x.kind)&&(!['dupla','elenco'].includes(this.mode)&&!(this.mode==='solo'&&this.rival?.allowSeries===true)||inPlan))return {status:'recusado',reason:'Série exige escolhas independentes, uma por vez, em dupla, elenco ou rival com --rivalry-series explícito.'};
     if(CAST_META(x)&&(this.mode!=='elenco'||inPlan))return {status:'recusado',reason:'Elenco exige fluxo administrativo explícito; não pode ser autorizado por prosa ou SIM genérico.'};
     if(inPlan&&isLineageAction(x))return {status:'recusado',reason:'Continuação ou encerramento de linhagem exige fluxo de confirmação próprio, nunca SIM genérico.'};
     if(isDeprecatedAction(x))return {status:'recusado',reason:'Essa ação pertence às regras antigas. Use o correio físico (dispatch-courier) ou o processo de candidatura/exame (admissions), ou orientação com demonstração (request-mentor). Consulte :acoes.'};
@@ -609,7 +609,7 @@ export class Session {
           memory=await this.rival.reconstruct(structuredClone(q),structuredClone(history));
         }
         decision=await this.rival.choose(structuredClone(q),{memory,preview});
-        if(decision?.status==='action'&&validAction(decision.action)&&!isLineageAction(decision.action)&&!['enroll-cast','release-cast'].includes(decision.action.kind)&&(await preview(decision.action)).ok){chosen=structuredClone(decision.action);}
+        if(decision?.status==='action'&&validAction(decision.action)&&!isLineageAction(decision.action)&&!['enroll-cast','release-cast'].includes(decision.action.kind)&&(!['offer-rivalry-series','rivalry-series-round','withdraw-rivalry-series'].includes(decision.action.kind)||this.rival.allowSeries===true&&decision.action.kind!=='offer-rivalry-series')&&(await preview(decision.action)).ok){chosen=structuredClone(decision.action);}
         else return {companionDecisions:count,stopped:'O segundo protagonista não encontrou decisão estratégica viável; retome depois ou em dupla.'};
       }else{
         for(const candidate of companionChoices(q,p.pending.dueDay-p.day))if(validAction(candidate)&&(await this.store.preview('q',candidate)).ok){chosen=candidate;break;}

@@ -9,6 +9,7 @@ import { narrativeSelection, renderNarrative, creativeFlavor, renderFlavor } fro
 import { openStore } from './store.mjs';
 import { validateScenario, scenarioPremise } from './scenario.mjs';
 import { chooseRivalAction, reconstructRivalMemory } from './rival-planner.mjs';
+import { chooseRivalWithSeries } from './series-rival-response.mjs';
 
 const usage=`Cultivação — RPG textual de mundo persistente
 node game/play.mjs [--save /absolute/save.sqlite] [--seed 20270103]
@@ -23,7 +24,7 @@ Gênero, seed e prólogo só criam um jogo novo; ao retomar o motor preserva
 a partida existente. Não use o mesmo save em outra partida.
 --dynasty habilita sucessão explícita; --livelihood habilita recuperação da casa e sustento do mentor.
 --geopolitics habilita credenciais, ocorrências, diplomacia e notícias físicas; inclui clãs, região e mandatos.
---rivalry-series habilita confronto ficcional em rodadas, duas escolhas independentes, potencial morte; use dupla ou elenco.
+--rivalry-series habilita confronto ficcional em rodadas, duas escolhas independentes, potencial morte; use dupla, elenco ou rival com esta flag explicitamente em cada sessão.
 --regional-merit habilita testemunhas sem vínculo remunerado direto e mérito público regional verificado.
 --civic-merit habilita admissão territorial, endossos independentes e comparação de candidaturas.
 --clan-mission habilita provisões institucionais locais com despesas registradas.
@@ -61,7 +62,7 @@ async function main(){
   if(!opts['--new']&&!Object.hasOwn(opts,'--modo'))throw Error('Ao abrir ou retomar uma campanha, informe explicitamente --modo solo, dupla, rival ou elenco. Para nova partida, use --new.');
   if(!['solo','dupla','rival','elenco'].includes(playerMode)||!(playerMode==='elenco'?['p','q'].includes(actor)||/^cast-[0-9]{6}$/.test(actor):['p','q'].includes(actor))||!['dupla','elenco'].includes(playerMode)&&actor!=='p')throw Error('Modo ou ator inválido.');
   if(opts['--new']&&!opts['--import-from']&&!['p','q'].includes(actor))throw Error('Uma nova origem ainda não possui pontos de vista convidados.');
-  if(opts['--rivalry-series']&&!['dupla','elenco'].includes(playerMode))throw Error('Séries exigem escolhas independentes: use --modo dupla ou elenco.');
+  if(opts['--rivalry-series']&&!['dupla','elenco','rival'].includes(playerMode))throw Error('Séries exigem escolhas independentes: use --modo dupla, elenco ou rival com esta opção explícita.');
   if(!scenarioSpec&&(opts['--cast']&&playerMode!=='elenco'||opts['--new']&&playerMode==='elenco'&&!opts['--cast']))throw Error('Elenco novo/adotado exige --modo elenco --cast explicitamente.');
   if(!scenarioSpec&&!opts['--npc-ambitions']&&(opts['--civic']||opts['--regional']||opts['--clans']||opts['--clan-mission']||opts['--civic-merit']||opts['--regional-merit']||opts['--geopolitics'])&&Boolean(opts['--dynasty'])!==Boolean(opts['--livelihood']))throw Error('Combine --civic com os dois --dynasty e --livelihood, ou com nenhum.');
   const providers=['--provider','--url','--model'], useModel=providers.some(k=>opts[k]!==undefined);
@@ -76,14 +77,15 @@ async function main(){
   try{
     if(scenarioSpec)output('Origem histórica gravada.');
     const castRows=store.castSummary?.();
-    if(!['dupla','elenco'].includes(playerMode)){const v=store.view(actor);if((v.rivalrySeries??[]).some(m=>m.status==='active')||v.pending?.action?.kind==='rivalry-series-round')throw Error('Série ativa ou rodada pendente: retome em modo dupla ou elenco para cada decisão independente.');}
+    const rivalSeries=playerMode==='rival'&&opts['--rivalry-series']===true;
+    if(!['dupla','elenco'].includes(playerMode)&&!rivalSeries){const v=store.view(actor);if((v.rivalrySeries??[]).some(m=>m.status==='active')||v.pending?.action?.kind==='rivalry-series-round')throw Error('Série ativa ou rodada pendente: retome em modo dupla, elenco, ou rival com --rivalry-series explícito para cada decisão independente.');}
     if(playerMode!=='elenco'&&castRows?.some(x=>x.slot.startsWith('cast-')&&x.status==='active'&&x.alive))throw Error('Este save possui elenco convidado ativo. Retome explicitamente com --modo elenco.');
     if(playerMode==='elenco'&&!castRows&&!opts['--cast'])throw Error('Adote elenco explicitamente com --cast.');
     if(playerMode==='elenco'&&castRows&&!castRows.some(r=>r.slot===actor&&r.status!=='released'))throw Error('Ponto de vista não selecionado ou liberado.');
     const castQueue=()=>{const rows=store.castSummary?.()??['p','q'].map(slot=>{const v=store.view(slot);return {slot,actor:v.world.actor.id,name:v.world.actor.name,status:'active',alive:v.world.actor.alive,pending:!!v.pending,...(v.pending?{commitment:{kind:v.pending.action.kind,dueDay:v.pending.dueDay}}:{})}});return ['ELENCO — painel administrativo do jogador (não é conhecimento dos personagens)',...rows.map(r=>r.slot+' | '+r.name+' ['+r.actor+'] | '+(r.status!=='active'?(r.status==='released'?'liberado':'aposentado'):r.alive===false?'falecido':r.pending?'compromisso '+r.commitment?.kind+' até dia '+r.commitment?.dueDay:'aguarda decisão'))].join('\n');};
-    const rival=playerMode==='rival'?{choose:chooseRivalAction,reconstruct:reconstructRivalMemory}:null;
+    const rival=playerMode==='rival'?{choose:rivalSeries?chooseRivalWithSeries:chooseRivalAction,reconstruct:reconstructRivalMemory,allowSeries:rivalSeries}:null;
     const session=new Session(store,{mode:playerMode==='rival'?'solo':playerMode,actor,model,...(rival?{rival}:{})});
-    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases e sequências offline (sem IA).')+'\n'+(playerMode==='rival'?'Rival: segundo protagonista toma decisões estratégicas próprias por política determinística, somente pela sua projeção e histórico; não recebe seus planos privados. O mundo, compromissos e recursos são os do motor.':playerMode==='elenco'?'Elenco: cada ponto de vista autoriza sua própria decisão; relógio aguarda todos os vivos selecionados. :elenco mostra fila administrativa.':playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
+    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases e sequências offline (sem IA).')+'\n'+(playerMode==='rival'?'Rival: segundo protagonista toma decisões estratégicas próprias por política determinística, somente pela sua projeção e histórico; não recebe seus planos privados. Líderes de grandes clãs também consideram deveres materiais, licenças e diplomacia. Não iniciam duelos automaticamente. '+(rivalSeries?'Séries: autorização explícita nesta sessão; o rival pode recusar ou retirar-se. ':'')+'O mundo, compromissos e recursos são os do motor.':playerMode==='elenco'?'Elenco: cada ponto de vista autoriza sua própria decisão; relógio aguarda todos os vivos selecionados. :elenco mostra fila administrativa.':playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
     if(typeof store.lastCommitted==='function'){
       const last=await store.lastCommitted(actor);
       if(last)output('Última decisão própria registrada: '+JSON.stringify(last.action)+', revisão '+last.receipt.revision+'. Use :ultimo para detalhes.');
