@@ -201,6 +201,21 @@ function observationText(r){
  }
  if(Object.hasOwn(f,'progression.contests'))lines.push(rivalryObservation(f['progression.contests']));
  if(Object.hasOwn(f,'geopolitics'))lines.push(geoObservation(f.geopolitics,f['world.site']));
+ if(Object.hasOwn(f,'clans')){
+   const c=f.clans;
+   lines.push(c.identity?'Clã '+c.identity.name+' ['+c.identity.id+'] — '+(c.identity.role==='leader'?'patriarca':'oficial ou membro')+'. Sede: '+c.headquarters+'.':'Nenhum clã próprio conhecido.');
+   if(c.eligibleToRegister)lines.push('Registro de clã disponível para consulta na sede; confira :acoes.');
+   lines.push((c.branches?.length??0)+' pavilhão(ões) visíveis. Relatos remotos são datados, não informações atuais nem propriedade soberana.');
+   for(const b of c.branches??[]){
+     const license=({'active':'ativa','offered':'oferecida','declined':'recusada','revoked':'revogada','expired':'expirada','unknown':'desconhecida'})[b.licenseStatus]??b.licenseStatus;
+     const report=b.report;
+     lines.push('  '+b.id+' — '+b.site+' | '+(b.local?'presença local':report?'relato dia '+report.day:'sem relatório recebido')+' | licença '+license+(b.licenseEndsAt!==null&&b.licenseEndsAt!==undefined?' até dia '+b.licenseEndsAt:'')+(b.officer?' | oficial '+b.officer:''));
+     if(report)lines.push('    Afiliados em coortes: '+Object.values(report.affiliates??{}).reduce((a,n)=>a+n,0)+' | nomeados: '+report.namedCount+' | residentes cobertos: '+report.coveredResidents+' | estoque: '+resourceLine(report.stock)+'.');
+   }
+   for(const [k,label] of Object.entries({transfers:'Transferências',directives:'Diretrizes',gatePetitions:'Pedidos de portal',gatePetitionTargets:'Portais sujeitos a pedido',pendingLicenses:'Licenças pendentes',pendingRenewals:'Renovações pendentes',licenseTargets:'Possíveis licenças'}))if(c[k]?.length)lines.push(label+': '+c[k].length+' registro(s): '+c[k].map(x=>x.id??x.job??x.branch??x.gate??x.seat??'consulte detalhes').join(', ')+'.');
+   const localBranch=c.branches?.find(b=>b.local);if(localBranch)lines.push('Exemplo: inspecionar pavilhão '+localBranch.id+' (prévia verifica presença e autoridade).');
+   lines.push('Use :detalhes para todos os dados da sua projeção e :acoes para comandos.');
+ }
  if(Object.hasOwn(f,'clanMission')){const m=f.clanMission;lines.push('Missões próprias:');for(const r of m.records??[])lines.push(`${r.id} — ${r.purpose==='office-duty'?'dever local':'expedição'} para ${r.destination}; ${r.status}; emitida dia ${r.issuedAt}, prazo ${r.expiresAt}; provisões ${resourceLine(r.provided)}, despesa ${r.cost} moedas; ${r.performed?'atividade comprovada dia '+r.performed.day:'atividade ainda não comprovada'}.`);if(!m.records?.length)lines.push('Nenhuma missão registrada.');}
  if(Object.hasOwn(f,'clanSuccession')){
    const known=f.clanSuccession??[];if(!known.length)lines.push('Nenhum conhecimento sucessório institucional disponível nesta visão.');
@@ -213,7 +228,7 @@ function observationText(r){
  }
 
  if(f.civic?.merit){const m=f.civic.merit;lines.push('Mérito cívico local; não equivale a soberania.');for(const r of m.rounds??[])lines.push(`Rodada ${r.id} no sítio ${r.site}: candidaturas até dia ${r.closesAt}; ${r.accepting?r.remaining+' vaga(s)':'aguarda decisão competente'}.`);for(const e of m.endorsements??[])lines.push(`Endosso ${e.id}: ${e.role==='public-adviser'?'conselheiro público não adjudicador':'morador independente'} ${e.resident}; ${({offered:'aguarda resposta',support:'apoio',oppose:'oposição',expired:'expirado'})[e.status]??e.status} (não é voto da população inteira).`);}
- const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession','clanMission']);
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession','clanMission','clans']);
  const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)).map(([k,v])=>k==='civic'&&v?.merit?[k,{services:v.services,petitions:v.petitions}]:[k,v]));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');

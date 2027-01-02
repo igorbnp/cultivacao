@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {validateScenario,GREAT_CLANS_DEFAULT_NAMED,GREAT_CLANS_AFFILIATES,createScenario} from './scenario.mjs';
+import {clanSummary} from './engine/integral-clans.mjs';
+import {FEATURE_ORDER} from './engine/integral-feature-registry.mjs';
+
+const runnable=process.platform!=='win32'&&Number(process.versions.node.split('.')[0])>=24;
+const clause={timeout:120000,skip:runnable?false:'Requires POSIX + Node 24 (not measured here)'};
+const cli=fileURLToPath(new URL('./play.mjs',import.meta.url));
+const spec={scenario:'two-great-clans',scenarioNamed:128,createOnly:true};
+const flags=['--new','--scenario',spec.scenario,'--scenario-named','128'];
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const run=(file,args,stdin=':sair\n')=>spawnSync(process.execPath,[cli,'--save',file,...args],{input:stdin,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024});
+test('explicit historical premise: actual smaller genesis, fixed default and independent world custody',()=>{
+ const defaults=validateScenario({scenario:spec.scenario,createOnly:true});
+ assert.equal(defaults.named,GREAT_CLANS_DEFAULT_NAMED);assert.equal(defaults.named,10240);assert.equal(defaults.affiliates,GREAT_CLANS_AFFILIATES);assert.equal(defaults.affiliates,2000000);
+ assert.equal(validateScenario({}),null);
+ for(const bad of [{...spec,createOnly:false},{...spec,resumeOnly:true},{...spec,importFrom:'/ignored.json'},{...spec,seed:1},{...spec,prologueYears:0},{...spec,genre:'unknown'},{...spec,scenarioNamed:127},{...spec,scenarioNamed:20001},{...spec,scenarioNamed:128.1},{scenarioNamed:128},{...spec,scenario:'unknown'}])assert.throws(()=>validateScenario(bad));
+ const g=createScenario(validateScenario(spec)),save=g.save();
+ // Actual pre-genre-patch default genesis digest: compare exact bytes, not merely assertions.
+ assert.equal(sha(g.saveJSON()),'dba0b7139fcb27a869978ff4fb2af52064f1c2a90460874c1e4d44122930e322');
+ assert.equal(save.world.day,0);assert.equal(save.revision,0);assert.deepEqual(save.journal,[]);
+ const p=g.controller('p').view(),q=g.controller('q').view();
+ for(const v of [p,q]){const c=clanSummary(save.world,v.clans.identity.id);assert.equal(c.namedMembers,128);assert.equal(c.anonymousAffiliated,2000000);assert.equal(c.totalAffiliated,2000128);assert.equal(c.territories.length,32);assert.equal(c.polities.length,2);assert.equal(v.clans.branches.length,32);assert.equal(v.world.actor.rank,6);assert.equal(save.world.actors[v.world.actor.id].traits.origin,'powerful-clan-scenario');}
+ assert.deepEqual(p.genre.actions,['observe-cycle','distill','harmonize']);assert.equal(g.controller('p').preview({kind:'observe-cycle'}).duration,2);assert.equal(g.controller('p').preview({kind:'scan-vein'}).ok,false);assert.equal(save.world.society.institutions[p.clans.identity.id].cultureProfile.id,'ritual-community');
+ const ec=save.world.regions[p.world.actor.region].ecology;assert.deepEqual([ec.foodPermille,ec.waterPermille,ec.materialsPermille,ec.essencePermille],[950,930,15,2]);
+ assert.notEqual(p.world.actor.region.split('-')[0],q.world.actor.region.split('-')[0]);assert.notEqual(p.clans.identity.id,q.clans.identity.id);
+ assert.ok(p.clans.branches.every(b=>b.region.startsWith('w0-')));assert.ok(q.clans.branches.every(b=>b.region.startsWith('w1-')));
+ assert.equal(g.controller('p').preview({kind:'dispatch-courier',target:'q',text:'Do outro mundo',deadlineDays:30}).ok,false);
+});
+test('actual prepared CLI creation, own reports, two decisions, cold resume and no overwrite',clause,async()=>{
+ const {openStore}=await import('./store.mjs'),{DatabaseSync}=await import('node:sqlite'),{createCampaign}=await import('./engine/integral-engine.mjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cultivacao-scenario-')),file=path.join(dir,'two.sqlite');
+ function row(){const db=new DatabaseSync(file,{readOnly:true});try{return db.prepare('SELECT revision,digest,state FROM campaign WHERE id=1').get()}finally{db.close()}}
+ try{
+   for(const bad of [['--scenario',spec.scenario,'--modo','dupla'],['--new','--scenario-named','128'],[...flags,'--genre','unknown'],[...flags,'--seed','1'],[...flags,'--import-from','/not-read.json']]){const r=run(file,bad);assert.ifError(r.error);assert.equal(r.status,1,r.stdout);assert.equal(fs.existsSync(file),false);}
+   const started=run(file,flags,'ver clã\n:sair\n');assert.ifError(started.error);assert.equal(started.status,0,started.stderr);
+   assert.match(started.stdout,/CENÁRIO HISTÓRICO PREPARADO/);assert.match(started.stdout,/2.000.000 afiliados.*128 membros nomeados.*2.000.128 afiliados ao todo/);assert.match(started.stdout,/32 pavilhão\(ões\) visíveis/);assert.match(started.stdout,/relato dia 0/);assert.match(started.stdout,/presença local/);assert.match(started.stdout,/não informações atuais nem propriedade soberana/);assert.match(started.stdout,/Dupla:/);assert.doesNotMatch(started.stdout,/Shen Wei|Clã da Maré Celestial/);assert.ok(started.stdout.split('\n').length<250);
+   const genesis=row();assert.equal(genesis.revision,0);assert.equal(genesis.digest,sha(genesis.state));assert.equal(createCampaign({saveJSON:genesis.state}).saveJSON(),genesis.state);
+   const resumed=run(file,['--resume','--modo','dupla'],'descansar por 1 dia\nSIM\n:ator q\nver clã\ndescansar por 1 dia\nSIM\n:ator p\n:diario\n:sair\n');
+   assert.ifError(resumed.error);assert.equal(resumed.status,0,resumed.stderr);assert.match(resumed.stdout,/Compromisso em curso/);assert.match(resumed.stdout,/Shen Wei/);assert.match(resumed.stdout,/DIA 1/);assert.match(resumed.stdout,/Dia 0→1 \| descanso/);
+   const settled=row(),state=JSON.parse(settled.state);assert.equal(settled.revision,2);assert.equal(state.world.day,1);assert.equal(settled.digest,sha(settled.state));assert.equal(createCampaign({saveJSON:settled.state}).saveJSON(),settled.state);
+   for(const r of state.journal){assert.equal(r.actionSchema,13);assert.deepEqual(Object.keys(r.rulesetFeatures),FEATURE_ORDER);}
+   const s=await openStore({path:file,resumeOnly:true});const p=s.view('p'),q=s.view('q');assert.equal(p.day,1);assert.equal(q.day,1);assert.equal(p.recentOutcomes[0].actor,'p');assert.equal(q.recentOutcomes[0].actor,'q');assert.equal(s.castSummary().length,2);s.close();
+   const before=sha(fs.readFileSync(file));
+   for(const bad of [flags,['--resume','--modo','dupla','--scenario',spec.scenario],['--resume']]){const r=run(file,bad);assert.ifError(r.error);assert.equal(r.status,1,r.stdout);assert.equal(sha(fs.readFileSync(file)),before);}
+   await assert.rejects(openStore({path:file,...spec}),/already exists/);
+   const reopened=run(file,['--resume','--modo','dupla'],':ver\n:sair\n');assert.equal(reopened.status,0,reopened.stderr);assert.match(reopened.stdout,/DIA 1/);assert.doesNotMatch(reopened.stdout,/Shen Wei/);assert.deepEqual(row(),settled);assert.equal(sha(fs.readFileSync(file)),before);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('prepared Xuanhuan is mechanically distinct, actual scan and refusal persist, no genre conversion',clause,async()=>{
+ const {openStore}=await import('./store.mjs'),{DatabaseSync}=await import('node:sqlite'),{createCampaign}=await import('./engine/integral-engine.mjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cultivacao-scenario-xuan-')),file=path.join(dir,'two.sqlite');
+ function row(){const db=new DatabaseSync(file,{readOnly:true});try{return db.prepare('SELECT revision,digest,state FROM campaign WHERE id=1').get()}finally{db.close()}}
+ try{
+   const play=run(file,[...flags,'--genre','xuanhuan'],'ver clã\nobservar os ciclos\nSIM\nexaminar veios\nSIM\n:ator q\ndescansar por 3 dias\nSIM\n:ator p\nrefinar cristal\nSIM\nconstruir matriz\nSIM\n:sair\n');
+   assert.ifError(play.error);assert.equal(play.status,0,play.stderr);assert.match(play.stdout,/Dois grandes clãs \(Xuanhuan\)/);assert.match(play.stdout,/Casa das Forjas Prismáticas/);assert.match(play.stdout,/Arquipélago das Forjas/);assert.match(play.stdout,/DIA 3/);
+   const saved=row(),state=JSON.parse(saved.state);
+   assert.equal(saved.revision,2);assert.equal(state.world.day,3);assert.equal(saved.digest,sha(saved.state));assert.equal(createCampaign({saveJSON:saved.state}).saveJSON(),saved.state);
+   assert.equal(state.world.genreProfile.id,'xuanhuan');
+   const actor=state.world.actors.p,region=state.world.regions[actor.region];
+   assert.deepEqual([region.ecology.foodPermille,region.ecology.waterPermille,region.ecology.materialsPermille,region.ecology.essencePermille],[1010,1010,25,3]);
+   const t=state.world.society.institutions[actor.faction];assert.equal(t.cultureProfile.genre,'xuanhuan');assert.equal(t.cultureProfile.id,'frontier-brotherhood');
+   for(const slot of ['p','q']){const c=clanSummary(state.world,state.world.actors[slot].faction);assert.equal(c.territories.length,32);}
+   assert.deepEqual(state.journal.map(r=>r.action.kind),['scan-vein','rest']);assert.deepEqual(Object.keys(state.journal[0].rulesetFeatures),FEATURE_ORDER);
+   const observation=state.world.genreRecords.p.observations[0];assert.equal(observation.kind,'resonant-vein');assert.equal(observation.grade,1);assert.equal(observation.band,'amber');
+   const s=await openStore({path:file,resumeOnly:true});const p=s.view('p');assert.deepEqual(p.genre.actions,['scan-vein','refine-crystal','build-lattice','attune-lattice']);assert.equal(p.genre.record.observations[0].grade,1);assert.equal(s.preview('p',{kind:'observe-cycle'}).ok,false);assert.equal(s.preview('p',{kind:'refine-crystal'}).ok,false);assert.equal(s.preview('p',{kind:'build-lattice'}).ok,false);s.close();
+   const rejected=run(file,['--resume','--modo','dupla','--genre','xianxia']);assert.equal(rejected.status,1);assert.deepEqual(row(),saved);
+   const reopened=run(file,['--resume','--modo','dupla']);assert.equal(reopened.status,0,reopened.stderr);assert.match(reopened.stdout,/Xuanhuan/);assert.match(reopened.stdout,/DIA 3/);assert.deepEqual(row(),saved);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
