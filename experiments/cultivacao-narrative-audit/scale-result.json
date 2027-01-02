@@ -1,0 +1,15 @@
+{
+  "mode": "synthetic-local-no-engine-no-model",
+  "events": 100000,
+  "actors": 1000,
+  "queries": 1000,
+  "ingestMs": 1212,
+  "p50Ms": 0.371,
+  "p95Ms": 1.595,
+  "maxMs": 14.051,
+  "heapMiB": 98.8,
+  "exampleBytes": 1705,
+  "exampleEpisodes": 6,
+  "byteLimit": 3000,
+  "node": "v24.24.0"
+}
