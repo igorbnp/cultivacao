@@ -1,3 +1,4 @@
+import {addResource} from './integral-wide-ledger.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** Integral society: identified actors are a sampled subset of aggregate cohorts.
  * No citizen is materialized twice, and no actor/treasury balance is minted on identification.
@@ -26,7 +27,7 @@ const local=(s,a,b)=>{const n=alive(s,b);return n&&n.id!==a.id&&!n.travel&&!a.tr
 const age=(s,a)=>Math.floor(Math.max(0,s.day-a.bornAt)/365);
 const move=(from,to,k,n)=>{if(!int(from[k],n)||!int(to[k],0,Number.MAX_SAFE_INTEGER-n))return false;from[k]-=n;to[k]+=n;return true};
 const enough=(from,cost)=>Object.entries(cost).every(([k,n])=>int(from[k],n));
-function spend(s,from,cost){if(!enough(from,cost))return false;for(const [k,n] of Object.entries(cost)){from[k]-=n;s.metrics.consumed[k]+=n}return true;}
+function spend(s,from,cost){if(!enough(from,cost))return false;for(const [k,n] of Object.entries(cost)){from[k]-=n;addResource(s,'consumed',k,n)}return true;}
 function addEvent(s,kind,d){return emit(s,kind,{location:d.region,...d})}
 const roll=s=>1+Math.floor(rng(s)/4294967296*6);
 const scores=(s,a,b)=>s.society.relations[a+':'+b]??0;
@@ -428,7 +429,7 @@ export function daySociety(s,t,nextDay=s.day+1){
  // Produce only a bounded actual useful output from the authored job, after real inputs.
  const input=offer.input;if(input&&r.stock[input.resource]<input.amount)throw Error('Daily input invariant');
  const output=Math.min(offer.baseOutput,Math.max(0,r.capacity[offer.outputResource]-r.stock[offer.outputResource]+(input?.resource===offer.outputResource?input.amount:0)));
- if(output>0){if(input)spend(s,r.stock,{[input.resource]:input.amount});r.stock[offer.outputResource]+=output;s.metrics.created[offer.outputResource]+=output;c.output.amount+=output;}
+ if(output>0){if(input)spend(s,r.stock,{[input.resource]:input.amount});r.stock[offer.outputResource]+=output;addResource(s,'created',offer.outputResource,output);c.output.amount+=output;}
  if(output>0&&!mentor){const progress=recordProfessionalPractice(s,a.id,{skill:c.skill,kind:'labor',source:offer.id+':'+r.kind,output,day:nextDay});if(progress.learned){c.learned++;addEvent(s,'professional-milestone',{actor:a.id,region:a.region,site:a.site,public:false,audience:[a.id],...progress});}}
  if(mentor){mentor.energy=Math.max(0,mentor.energy-1);if(s.admissions)(ss.apprenticeshipMentorDay??={})[mentor.id]=nextDay;a.apprenticeship??={};const k=c.skill;let days=(a.apprenticeship[k]??0)+1;const need=14*(skillLevel(a,k)+1);if(days>=need&&skillLevel(a,k)<skillLevel(mentor,k)){a.skills[k]=skillLevel(a,k)+1;days-=need;c.learned++;relation(s,a.id,mentor.id,3,'apprenticeship-milestone');for(const discipline of Object.keys(disciplines))if(disciplines[discipline]===k)progress(a,discipline).insight++;}a.apprenticeship[k]=days;}
  return c;
@@ -444,7 +445,7 @@ function advanceContracts(s){
   const input=c.job.input,unit=c.coinPerDay;if(c.escrow.coin<unit||input&&c.escrow[input.resource]<input.amount){c.status='interrupted';continue;}
   if(!int(worker.inventory.coin,0,Number.MAX_SAFE_INTEGER-unit)||!int(c.output[c.job.outputResource],0,Number.MAX_SAFE_INTEGER-c.job.baseOutput)){c.status='interrupted';continue;}
   if(input)spend(s,c.escrow,{[input.resource]:input.amount});move(c.escrow,worker.inventory,'coin',unit);
-  c.output[c.job.outputResource]+=c.job.baseOutput;s.metrics.created[c.job.outputResource]+=c.job.baseOutput;worker.energy--;c.worked++;worker.traits.workDays=(worker.traits.workDays??0)+1;
+  c.output[c.job.outputResource]+=c.job.baseOutput;addResource(s,'created',c.job.outputResource,c.job.baseOutput);worker.energy--;c.worked++;worker.traits.workDays=(worker.traits.workDays??0)+1;
   if(c.worked>=c.days){c.status='complete';s.society.metrics.contractsCompleted++;relation(s,c.owner,c.worker,3,'paid-contract-completion');addEvent(s,'contract-complete',{region:c.region,site:c.site,actor:c.worker,contract:c.id});}
  }
  return occupied;
@@ -461,7 +462,7 @@ function npcChoices(s,occupied){
   if(!int(a.inventory.food,0,Number.MAX_SAFE_INTEGER-d.food)||!int(a.inventory.water,0,Number.MAX_SAFE_INTEGER-d.water)||!int(a.inventory.coin,0,Number.MAX_SAFE_INTEGER-d.coin))continue;
   move(site.stock,a.inventory,'food',d.food);move(site.stock,a.inventory,'water',d.water);move(site.stock,a.inventory,'coin',d.coin);
   const input=offer.input,output=Math.min(offer.baseOutput,Math.max(0,site.capacity[offer.outputResource]-site.stock[offer.outputResource]+(input?.resource===offer.outputResource?input.amount:0)));
-  if(output>0){if(input)spend(s,site.stock,{[input.resource]:input.amount});site.stock[offer.outputResource]+=output;s.metrics.created[offer.outputResource]+=output;}
+  if(output>0){if(input)spend(s,site.stock,{[input.resource]:input.amount});site.stock[offer.outputResource]+=output;addResource(s,'created',offer.outputResource,output);}
   a.energy--;a.traits.workDays=(a.traits.workDays??0)+1;a.traits.lastChoice={day:s.day,kind:'work-for-subsistence',profession:offer.profession,coin:d.coin,food:d.food,water:d.water,output};s.society.metrics.npcWorkDays++;
  }
 }

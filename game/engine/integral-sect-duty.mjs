@@ -1,3 +1,4 @@
+import {addResource} from './integral-wide-ledger.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** Local voluntary sect service and study, paid from real accounts. */
 import {siteFor,sameSite} from './integral-locality.mjs';
@@ -71,7 +72,7 @@ export function preflightSectDuty(s,t,offerFor,nextDay=s.day+1){
  return quote(s,c,t.action,offerFor,nextDay);
 }
 function move(from,to,k,n){if(!int(from[k],n)||!int(to[k],0,Number.MAX_SAFE_INTEGER-n))throw Error('Sect duty transfer invariant');from[k]-=n;to[k]+=n;}
-function consume(s,from,k,n){if(!int(from[k],n))throw Error('Sect duty cost invariant');from[k]-=n;s.metrics.consumed[k]+=n;}
+function consume(s,from,k,n){if(!int(from[k],n))throw Error('Sect duty cost invariant');from[k]-=n;addResource(s,'consumed',k,n);}
 export function daySectDuty(s,t,offerFor,nextDay=s.day+1,onRelationship=()=>{}){
  const q=preflightSectDuty(s,t,offerFor,nextDay);if(!q.ok)return {blocked:true,...q};if(q.duplicate)return s.society.sectDutyRuns[runKey(t)];
  const {a,m,t:sect,site,skill}=context(s,t.actor,t.action.mentor),ss=s.society;
@@ -81,7 +82,7 @@ export function daySectDuty(s,t,offerFor,nextDay=s.day+1,onRelationship=()=>{}){
  if(t.action.track==='service'){
   const o=q.offer,d=o.daily;move(site.stock,a.inventory,'food',d.food);move(site.stock,a.inventory,'water',d.water);move(site.stock,sect.treasury,'coin',d.coin);
   const input=o.input,output=Math.min(o.baseOutput,Math.max(0,site.capacity[o.outputResource]-site.stock[o.outputResource]+(input?.resource===o.outputResource?input.amount:0)));
-  if(output<1)throw Error('Sect service output invariant');if(input)consume(s,site.stock,input.resource,input.amount);site.stock[o.outputResource]+=output;s.metrics.created[o.outputResource]+=output;
+  if(output<1)throw Error('Sect service output invariant');if(input)consume(s,site.stock,input.resource,input.amount);site.stock[o.outputResource]+=output;addResource(s,'created',o.outputResource,output);
   run.production??={resource:o.outputResource,amount:0};run.production.amount+=output;run.treasuryWage+=d.coin;z.credit++;z.serviceDays++;run.credit++;
   a.traits.workDays=(a.traits.workDays??0)+1;
  }else{

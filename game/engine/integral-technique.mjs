@@ -1,3 +1,4 @@
+import {addResource,canAddResource} from './integral-wide-ledger.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** Original technique research and social transmission. Requires canonical
  * shared clock, real inventory, evidence, and local consenting students. */
@@ -11,8 +12,8 @@ export function validTechniqueAction(x){return !!x&&typeof x==='object'&&!Array.
 export function initTechnique(s){return s.technique??={version:1,seq:0,research:{},offers:{}}}
 const fail=reason=>({ok:false,reason}),prep=(duration,costs={})=>({ok:true,duration,costs}),ok=(type,extra={})=>({ok:true,result:{type,...extra}}),interrupt=reason=>ok('interrupted',{reason});
 const ready=(s,k)=>{const a=s.actors[k];return a?.alive&&!a.travel&&siteFor(s,a)?a:null}, age=(s,a)=>Math.floor((s.day-a.bornAt)/365),skill=(a,d)=>a.skills?.[disc[d]]??0,insight=(a,d)=>a.cultivation?.[d]?.insight??0,rel=(s,a,b)=>s.society?.relations?.[a+':'+b]??s.relations?.[a+':'+b]??0;
-const has=(a,c)=>Object.entries(c).every(([k,n])=>int(a.inventory[k],n)), resourceCan=(s,a,c)=>has(a,c)&&Object.entries(c).every(([k,n])=>int(s.metrics.consumed[k],0,Number.MAX_SAFE_INTEGER-n));
-function consume(s,a,c){if(!resourceCan(s,a,c))return false;for(const[k,n]of Object.entries(c)){a.inventory[k]-=n;s.metrics.consumed[k]+=n}return true}
+const has=(a,c)=>Object.entries(c).every(([k,n])=>int(a.inventory[k],n)), resourceCan=(s,a,c)=>has(a,c)&&Object.entries(c).every(([k,n])=>canAddResource(s,'consumed',k,n));
+function consume(s,a,c){if(!resourceCan(s,a,c))return false;for(const[k,n]of Object.entries(c)){a.inventory[k]-=n;addResource(s,'consumed',k,n)}return true}
 const methodFor=(s,aid,k)=>{const m=s.progression?.methods?.[k];return m?.owner===aid?m:null};
 const duplicate=(s,aid,name,d)=>Object.values(s.progression?.methods??{}).some(m=>m.owner===aid&&m.discipline===d&&m.name===name);
 const inquiry=(s,a,d)=>age(s,a)>=16&&a.rank>=1&&skill(a,d)>=2&&insight(a,d)>=1&&a.energy>=20;

@@ -1,3 +1,4 @@
+import {addResource,canAddResource} from './integral-wide-ledger.mjs';
 import {isControlledActor,wasControlledActor} from './integral-controller-slots.mjs';
 /** Integral progression: original fantasy social authority, physical routes,
  * apprentices' methods, delegated local offices and consensual contests.
@@ -42,7 +43,7 @@ const government=(s,a)=>inst(s,'government-'+s.regions[a.region]?.polity);
 const rank=(a,k)=>int(a.skills?.[k],0,10)?a.skills[k]:0;
 const can=(b,c)=>Object.entries(c).every(([k,n])=>int(b[k],n));
 const move=(a,b,k,n)=>{if(!int(a[k],n)||!int(b[k],0,Number.MAX_SAFE_INTEGER-n))return false;a[k]-=n;b[k]+=n;return true};
-const consume=(s,a,c)=>{if(!can(a,c))return false;for(const [k,n]of Object.entries(c)){if(!int(s.metrics.consumed[k],0,Number.MAX_SAFE_INTEGER-n))return false;}for(const [k,n]of Object.entries(c)){a[k]-=n;s.metrics.consumed[k]+=n;}return true;};
+const consume=(s,a,c)=>{if(!can(a,c))return false;for(const [k,n]of Object.entries(c)){if(!canAddResource(s,'consumed',k,n))return false;}for(const [k,n]of Object.entries(c)){a[k]-=n;addResource(s,'consumed',k,n);}return true;};
 function event(s,a,kind,detail={},publicEvent=false){W.emit(s,kind,{region:a.region,location:a.region,site:a.site??null,actorId:a.id,...detail,...(!publicEvent?{public:false,audience:[a.id]}:{})});}
 export function initProgression(s){return s.progression??={version:1,seq:0,methods:{},branches:{},charters:{},surveys:{},permits:{},contests:{},metrics:{methods:0,branches:0,services:0,charters:0,gates:0,contests:0}};}
 const book=s=>s.progression??{methods:{},branches:{},charters:{},surveys:{},permits:{},contests:{}};

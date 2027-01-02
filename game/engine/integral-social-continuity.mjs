@@ -1,3 +1,4 @@
+import {addCounter,addResource} from './integral-wide-ledger.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 /** World-continuous family, individual property and actor-scoped social knowledge.
  * No independent actor, calendar, or resource ledger. All custody stays in the
@@ -280,8 +281,8 @@ function birth(s,g){
  const c=continuity(s),h=c.households[g.household],parents=g.parents.map(k=>s.actors[k]),site=s.locality.sites[g.site];
  if(!site||parents.some(a=>!a?.alive)||parents[0].site!==g.site||parents[0].travel||site.population>=site.initialPopulation*2||h.status!=='active'){cancelGestation(s,g,'parent or household no longer available');return;}
  const key=next(c,'child'),a={id:key,name:g.name,region:site.region,site:site.id,alive:true,bornAt:s.day,hp:100,maxHp:100,energy:100,maxEnergy:100,rank:0,xp:0,skills:{cultivation:1,craft:1,medicine:1,negotiation:1,combat:1,hauling:1,masonry:1,study:1,farming:1},inventory:bag(),traits:{profession:'child',home:site.region,homeSite:site.id,family:[...g.parents],parents:[...g.parents],guardians:[...g.parents],continuityBorn:true,continuityCare:false,shareRations:false,familySupport:false,autoProvision:false,countedPopulation:true,cohort:'child',foodMissed:0,waterMissed:0},knowledge:[],goals:['Crescer e aprender'],faction:null,travel:null};
- for(const k of ['food','water'])if(g.escrow[k]){s.metrics.consumed[k]+=g.escrow[k];g.carePaid+=g.escrow[k];g.escrow[k]=0;for(const aid of h.partners)g.attribution[aid][k]=0;}
- s.actors[key]=a;site.cohorts.child++;site.population++;s.metrics.births++;
+ for(const k of ['food','water'])if(g.escrow[k]){addResource(s,'consumed',k,g.escrow[k]);g.carePaid+=g.escrow[k];g.escrow[k]=0;for(const aid of h.partners)g.attribution[aid][k]=0;}
+ s.actors[key]=a;site.cohorts.child++;site.population++;addCounter(s,'births');
  h.members.push(key);for(const p of parents){p.traits.family=dedup([...(p.traits.family??[]),key]);}
  g.status='born';g.child=key;g.resolvedAt=s.day;
  const present=presentParents(s,g);for(const aid of present)knownOutcome(s,g,aid,'witnessed');

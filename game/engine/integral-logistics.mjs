@@ -1,3 +1,4 @@
+import {addResource} from './integral-wide-ledger.mjs';
 import {wasControlledActor} from './integral-controller-slots.mjs';
 /**
  * Physical logistics for the integrated V6 world. Existing actors, routes,
@@ -16,7 +17,7 @@ const fail=reason=>({ok:false,reason}), ok=result=>({ok:true,result});
 const resources=Object.freeze(['food','water','coin','materials','essence']), bag=()=>Object.fromEntries(resources.map(k=>[k,0]));
 const goodBag=b=>rec(b)&&Object.keys(b).length===resources.length&&resources.every(k=>own(b,k)&&int(b[k]));
 const add=(o,k,n)=>{if(!int(n)||!int(o[k]+n))throw Error('Unsafe logistics ledger');o[k]+=n;};
-const spend=(s,a,k,n)=>{if(!int(a.inventory[k],n))throw Error('Logistics funds changed');a.inventory[k]-=n;add(s.metrics.consumed,k,n);};
+const spend=(s,a,k,n)=>{if(!int(a.inventory[k],n))throw Error('Logistics funds changed');a.inventory[k]-=n;addResource(s,'consumed',k,n);};
 const stationed=(s,a)=>!!(a?.alive&&!a.travel&&siteFor(s,a));
 const gateRoute=r=>r?.kind==='world-gate';
 const hash=(seed,key)=>{let n=(seed^2166136261)>>>0;for(const c of key)n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return n;};
@@ -274,7 +275,7 @@ function tickJob(s,j){
  if(s.day>=j.deadline){hold(s,j);return;}
  const e=j.path[j.index];
  if(!openEdge(s,e)||e.gate&&occupied(s,e.route,e.from)>=2){j.nextDay=s.day+1;return;}
- if(e.gate){const fuel=toll(s,s.routes[e.route]).essence;if(j.fuel<fuel)throw Error('Gate fuel custody mismatch');j.fuel-=fuel;add(s.metrics.consumed,'essence',fuel);}
+ if(e.gate){const fuel=toll(s,s.routes[e.route]).essence;if(j.fuel<fuel)throw Error('Gate fuel custody mismatch');j.fuel-=fuel;addResource(s,'consumed','essence',fuel);}
  j.enteredAt=s.day;j.nextDay=s.day+e.days;j.status='in-flight';
 }
 export function tickLogistics(s){

@@ -1,3 +1,4 @@
+import {addResource,canAddResource} from './integral-wide-ledger.mjs';
 /** Canonical adapter for fresh-only genre profiles. All effects use actual
  * current actor inventory, energy and world ledger; no independent clock. */
 import {VERSION,PROFILES,profileFor,signature,newRecord,preview,resolve,validRecord} from './genre.mjs';
@@ -34,9 +35,9 @@ export function prepareGenre(s,aid,x){
 export function completeGenre(s,aid,x,t){
  const a=s.actors[aid],c=a&&ctx(s,a,x,t.startDay);if(!s.genreProfile||!c||c.site!==t.site||s.day!==t.startDay+t.duration)return fail('Genre action no longer local or due.');
  const rec=recordFor(s,aid),r=resolve(rec,c,x,{expectedRevision:t.recordRevision,finishedDay:s.day});if(!r.ok)return r;
- if(r.days!==t.duration||a.energy<r.energy||RESOURCES.some(k=>a.inventory[k]<r.costs[k]||!int(a.inventory[k]-r.costs[k]+r.output[k])))return fail('Actual resources changed.');
+ if(r.days!==t.duration||a.energy<r.energy||RESOURCES.some(k=>a.inventory[k]<r.costs[k]||!int(a.inventory[k]-r.costs[k]+r.output[k])||!canAddResource(s,'consumed',k,r.costs[k])||!canAddResource(s,'created',k,r.output[k])))return fail('Actual resources changed.');
  // Apply deltas to CURRENT state, not a stale snapshot captured at scheduling.
- for(const k of RESOURCES){a.inventory[k]-=r.costs[k];s.metrics.consumed[k]+=r.costs[k];a.inventory[k]+=r.output[k];s.metrics.created[k]+=r.output[k];}
+ for(const k of RESOURCES){a.inventory[k]-=r.costs[k];addResource(s,'consumed',k,r.costs[k]);a.inventory[k]+=r.output[k];addResource(s,'created',k,r.output[k]);}
  a.energy-=r.energy;s.genreRecords[aid]=r.next;
  let applied=0;if(r.progress>0){a.cultivation??={};const d=a.cultivation.spirit??={days:0,insight:0,breakthroughs:0};applied=Math.min(r.progress,Math.max(0,90*3**a.rank-d.days));d.days+=applied;}
  emit(s,'genre-action',{region:a.region,site:a.site,actor:aid,action:x.kind,public:false,audience:[aid]});

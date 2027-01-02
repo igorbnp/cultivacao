@@ -49,8 +49,8 @@ function runner(g){
 }
 function conservation(before,after){
  const a=totals(before),b=totals(after);
- for(const k of Object.keys(a))assert.equal(b[k]-a[k],after.metrics.created[k]-before.metrics.created[k]-(after.metrics.consumed[k]-before.metrics.consumed[k])-(after.metrics.lost[k]-before.metrics.lost[k]),k);
- assert.equal(populationTotal(after)-populationTotal(before),after.metrics.births-before.metrics.births-after.metrics.deaths+before.metrics.deaths);
+ for(const k of Object.keys(a))assert.equal(BigInt(b[k])-BigInt(a[k]),BigInt(after.metrics.created[k])-BigInt(before.metrics.created[k])-(BigInt(after.metrics.consumed[k])-BigInt(before.metrics.consumed[k]))-(BigInt(after.metrics.lost[k])-BigInt(before.metrics.lost[k])),k);
+ assert.equal(BigInt(populationTotal(after))-BigInt(populationTotal(before)),BigInt(after.metrics.births)-BigInt(before.metrics.births)-BigInt(after.metrics.deaths)+BigInt(before.metrics.deaths));
 }
 function awaitWindow(g,play,aid){
  const v=view(g,aid),gate=v.logistics.gates[0];
@@ -58,8 +58,9 @@ function awaitWindow(g,play,aid){
  if(!gate.open)play.paired(aid,{kind:'live',days:gate.calendar.nextOpenDay-v.day});
  assert.ok(view(g,aid).logistics.gates[0].open);
 }
+const wideLedger=process.env.CULTIVACAO_WIDE_LEDGER==='1';
 test('actual scheduler: governor authorization, awakening, toll, passage closes mid-transit, paid courier, receipt and return acknowledgment',()=>{
- const {s,r}=boundary(),g=createCampaign({world:s,genre:'xianxia',prologueYears:0,ruleset:'integrated'}),play=runner(g),before=g.save().world;
+ const {s,r}=boundary(),g=createCampaign({world:s,genre:'xianxia',prologueYears:0,ruleset:'integrated',wideLedger}),play=runner(g),before=g.save().world;
  const target=hubSiteId(r.to),origin=hubSiteId(r.from),p0=view(g,'p'),q0=view(g,'q');
  assert.equal(p0.logistics.gates[0].awakened,false);assert.equal(g.controller('p').preview({kind:'travel',to:target}).ok,false);
  const beforeDenied=g.save().stateHash;
@@ -134,11 +135,11 @@ const historyFixture=process.env.CULTIVACAO_V6_FIXTURE;
 test('historical rev242 byte exact before new integrated action and journal prefix unchanged',{skip:!historyFixture?'Set CULTIVACAO_V6_FIXTURE to authorized rev242 evidence.':false},()=>{
  const raw=fs.readFileSync(historyFixture,'utf8'),source=JSON.parse(raw);
  assert.equal(source.revision,242);assert.equal(source.world.logistics,undefined);
- const g=createCampaign({save:source,ruleset:'integrated'});assert.equal(JSON.stringify(g.save()),raw);
+ const g=createCampaign({save:source,ruleset:'integrated',wideLedger});assert.equal(JSON.stringify(g.save()),raw);
  const p=g.controller('p'),bad=p.preview({kind:'dispatch-courier',target:'q',text:'Unknown',deadlineDays:4000});
  assert.equal(bad.ok,false);assert.equal(JSON.stringify(g.save()),raw);
  const a=p.preview({kind:'live',days:1});assert.ok(a.ok);const r=p.submit({kind:'live',days:1},source.revision,'logistics-migration');assert.ok(r.ok,JSON.stringify(r));
- const next=g.save();assert.ok(next.world.logistics);assert.deepEqual(next.journal.slice(0,source.revision),source.journal);assert.equal(next.journal.at(-1).actionSchema,7);
+ const next=g.save();assert.ok(next.world.logistics);assert.deepEqual(next.journal.slice(0,source.revision),source.journal);assert.equal(next.journal.at(-1).actionSchema,wideLedger?13:7);
  assert.equal(JSON.stringify(createCampaign({save:next}).save()),JSON.stringify(next));
 });
 test('genre distinction, nominal mail planning without remote gate status, strict schema',()=>{
@@ -158,7 +159,7 @@ test('genre distinction, nominal mail planning without remote gate status, stric
 test('real stale-address custody, no receiver leak, local sender collection, accounting',()=>{
  const {s,r}=boundary(),q=s.actors.q;
  q.region=r.from;ensureActorSite(s,q,hubSiteId(r.from));
- const g=createCampaign({world:s,genre:'xianxia',ruleset:'integrated',prologueYears:0}),play=runner(g),before=g.save().world;
+ const g=createCampaign({world:s,genre:'xianxia',ruleset:'integrated',wideLedger,prologueYears:0}),play=runner(g),before=g.save().world;
  play.paired('p',{kind:'talk',target:'q',topic:'Endereço para cartas'});
  const qRoute=view(g,'q').world.routes.find(x=>x.kind==='local-road');assert.ok(qRoute);
  play.paired('q',{kind:'travel',to:qRoute.to});assert.equal(view(g,'q').world.actor.site,qRoute.to);
@@ -177,7 +178,7 @@ test('real stale-address custody, no receiver leak, local sender collection, acc
  conservation(before,g.save().world);
 });
 test('actual Xuanhuan crossing requires measured vein, pays different material/essence fee',()=>{
- const {s,r}=boundary('xuanhuan',23),g=createCampaign({world:s,genre:'xuanhuan',prologueYears:0,ruleset:'integrated'}),play=runner(g),before=g.save().world;
+ const {s,r}=boundary('xuanhuan',23),g=createCampaign({world:s,genre:'xuanhuan',prologueYears:0,ruleset:'integrated',wideLedger}),play=runner(g),before=g.save().world;
  for(const kind of ['survey-gate','gate-permit','open-gate'])assert.ok(play.paired('p',{kind,gate:r.id}).ok);
  awaitWindow(g,play,'p');
  const target=hubSiteId(r.to),t={kind:'travel',to:target},gate=view(g,'p').logistics.gates[0];

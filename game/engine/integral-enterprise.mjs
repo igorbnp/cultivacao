@@ -1,3 +1,4 @@
+import {addResource} from './integral-wide-ledger.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
 import {recordProfessionalPractice} from './integral-professional.mjs';
 /** Discrete local enterprise laboratory. Workshop capital, inputs, wages, rent,
@@ -19,7 +20,7 @@ const available=(s,a)=>a&&!a.travel&&siteFor(s,a);
 const mine=(s,a,id)=>{const w=s.enterprise?.workshops[id];return w&&w.owner===a.id&&w.site===a.site&&!a.travel?w:null;};
 const exact=(x,req,opt=[])=>record(x)&&req.every(k=>own(x,k))&&Object.keys(x).every(k=>req.includes(k)||opt.includes(k));
 function move(from,to,k,n){if(!int(n,1)||from[k]<n||!int(to[k]+n))return false;from[k]-=n;to[k]+=n;return true;}
-function consume(s,inv,k,n){if(inv[k]<n)return false;inv[k]-=n;s.metrics.consumed[k]+=n;return true;}
+function consume(s,inv,k,n){if(inv[k]<n)return false;inv[k]-=n;addResource(s,'consumed',k,n);return true;}
 function quoted(s,w,site,good,remaining,snapshot=null){const m=snapshot??s.enterprise?.markets[site.id];if(!m||(remaining??m.orders[good])<=0||m.budget<=0||site.stock.coin<=0)return 0;const target=m.target[good],ratio=(remaining??m.orders[good])/Math.max(1,target),base=RECIPES[good].saleBase;return Math.max(1,Math.floor(base*(.75+.55*ratio)*(1-site.pressure/200)));}
 function salePlan(s,w,site,quantity,minPrice=1){const m=s.enterprise?.markets[site.id];if(!m)return {sold:0,paid:0,minPrice:0,maxPrice:0};const available=Math.min(quantity,w.finished[w.craft],m.orders[w.craft]);let paid=0,sold=0,lo=0,hi=0;for(let i=0;i<available;i++){const price=quoted(s,w,site,w.craft,m.orders[w.craft]-i);if(price<minPrice||paid+price>Math.min(m.budget,site.stock.coin,w.capacity.coin-w.stock.coin))break;paid+=price;sold++;lo=lo?Math.min(lo,price):price;hi=Math.max(hi,price);}return {sold,paid,minPrice:lo,maxPrice:hi};}
 function newMarket(s,site,current=null,recordRetirement=true){const m=current??{site:site.id,lastMonth:-1,target:goods(),orders:goods(),inUse:goods(),budget:0,purchases:goods()};const month=Math.floor(s.day/30);if(m.lastMonth===month)return m;
