@@ -4,7 +4,8 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createAdapter } from './engine/transport.mjs';
 import { Session, grammar } from './session.mjs';
-import { help, scene, journal, result, safeLine } from './presentation.mjs';
+import { help, scene, journal, result, safeLine, outcome, formatPlan } from './presentation.mjs';
+import { narrativeSelection, renderNarrative, creativeFlavor, renderFlavor } from './master-narrative.mjs';
 import { openStore } from './store.mjs';
 
 const usage=`Cultivação — RPG textual de mundo persistente
@@ -37,9 +38,6 @@ async function main(){
   const argv=process.argv.slice(2);
   if(argv.length===1&&argv[0]==='--help'){output(usage);return}
   const opts=options(argv), playerMode=opts['--modo']??'solo',actor=opts['--actor']??'p';
-  // q's control authority must never silently change when a saved hotseat
-  // campaign resumes. New creation may use the disclosed solo default only;
-  // every opening/resume without --new requires an explicit controller mode.
   if(!opts['--new']&&!Object.hasOwn(opts,'--modo'))throw Error('Ao abrir ou retomar uma campanha, informe explicitamente --modo solo ou --modo dupla. Para nova partida, use --new.');
   if(!['solo','dupla'].includes(playerMode)||!['p','q'].includes(actor)||playerMode==='solo'&&actor!=='p')throw Error('Modo ou ator inválido.');
   const providers=['--provider','--url','--model'], useModel=providers.some(k=>opts[k]!==undefined);
@@ -52,7 +50,7 @@ async function main(){
   const store=await openStore({path:save,...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:'integrated',createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
   try{
     const session=new Session(store,{mode:playerMode,actor,model});
-    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases offline (sem IA).')+'\n'+(playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
+    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases e sequências offline (sem IA).')+'\n'+(playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
     if(typeof store.lastCommitted==='function'){
       const last=await store.lastCommitted(actor);
       if(last)output('Última decisão própria registrada: '+JSON.stringify(last.action)+', revisão '+last.receipt.revision+'. Use :ultimo para detalhes.');
@@ -66,7 +64,19 @@ async function main(){
       try{
         if(text===':ajuda')output(help);
         else if(text===':acoes')output(grammar);
-        else if(text===':ver')output(scene(await session.view()));
+        else if(text===':ver'||text===':cena')output(scene(await session.view()));
+        else if(text===':plano')output(formatPlan(session.planInfo(),await session.view()));
+        else if(text===':proximo'){const r=await session.nextPlan();output(result(r,await session.view()))}
+        else if(text===':historia'||text.startsWith(':historia ')){
+          const v=await session.view(),query=text.slice(':historia'.length).trim();
+          output(renderNarrative(await narrativeSelection(v,outcome,{query,model})));
+        }
+        else if(text===':narrar'||text.startsWith(':narrar ')){
+          const tail=text.slice(':narrar'.length).trim(),style=tail==='fala'||tail.startsWith('fala ')?'dialogue':'atmosphere';
+          const query=style==='dialogue'?tail.slice('fala'.length).trim():tail;
+          const v=await session.view(),h=await narrativeSelection(v,outcome,{query,model});
+          output(renderNarrative(h));output(renderFlavor(await creativeFlavor(v,h,{model,style,formatOutcome:outcome})));
+        }
         else if(text===':ficha')output(JSON.stringify((await session.view()).world.actor,null,2));
         else if(text===':ultimo')output(JSON.stringify(await store.lastCommitted(session.actor),null,2));
         else if(text===':diario')output(journal(await session.view()));
@@ -79,7 +89,7 @@ async function main(){
           output(result(r,view));
         }
         else if(text.startsWith(':')&&!/^:a[cç][aã]o?\s+/iu.test(text))output('Comando desconhecido. Digite :ajuda. Nenhuma ação executada.');
-        else output(result(await session.propose(text)));
+        else {const r=await session.propose(text);output(result(r,r.status==='proposta'?await session.view():undefined));}
       }catch(err){output('Não confirmado: '+(err?.message??'erro')+'. Consulte :ver para o estado atual.')}
       prompt();
     }}finally{rl.close()}

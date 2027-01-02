@@ -33,7 +33,7 @@ A origem padrão é 16 anos de vida decorrida no mundo; ajuste
 `--seed` ou `--prologue-years` **ao criar**. O gênero escolhe a estrutura
 particular do mundo na origem, não troca o gênero de um save.
 
-No primeiro cenário Xianxia (seed 20270103), por exemplo, você pode digitar
+No primeiro cenário Xianxia (seed 20270103), por exemplo, você pode digitar `Quero conversar com meu pai para aprender cerâmica` (a identidade só é resolvida se esse parentesco estiver conhecido) ou
 `conversar com Lin Bo sobre aprender o ofício`, confirmar `SIM`, e depois
 `aprender com Lin Bo por 30 dias`. A presença, o consentimento, os recursos e
 as necessidades reais valem sempre. O mestre pode cansar antes dos 30 dias: leia o pagamento e os dias efetivos no diário e escolha outro trabalho, descanso ou retorno posterior. Outro cenário pode não oferecer esse mestre.
@@ -51,7 +51,7 @@ o bloqueio ao invés de avançar magicamente. `:continuar` retoma apenas um
 compromisso autorizado interrompido pelo orçamento de decisões. Para controlar
 ambos manualmente use `--modo dupla` e `:ator p` ou `:ator q`. A tela
 mostra só o ator selecionado; isto é hotseat local, **não autenticação de rede**.
-Ao abrir uma campanha existente ou usar --resume, informe --modo solo ou --modo dupla explicitamente: o arquivo não guarda quem controla o segundo protagonista, e o jogo não pode trocar esse controle por engano. As duas origens são fisicamente distantes; o motor não concede contato por
+Ao abrir uma campanha existente ou usar --resume, informe --modo solo ou --modo dupla explicitamente: o arquivo não guarda quem controla o segundo protagonista. As duas origens são fisicamente distantes; o motor não concede contato por
 decreto.
 
 ### Mestre opcional com IA local
@@ -65,12 +65,23 @@ Ou `--provider openai-compatible` e a URL local explícita de seu servidor
 ou escolhido automaticamente. Sem modelo, o interpretador de frases é
 determinístico, não uma IA. A IA só traduz uma intenção adicional em uma proposta
 de ação ou consulta **à projeção visível** do ator; não decide o resultado. Erro,
-ambiguidade ou ação inexistente nunca inventam efeitos. O modelo não modifica
+ambiguidade ou ação inexistente nunca inventam efeitos. Uma sequência com “e depois” ou ponto e vírgula pode produzir um plano sugerido de até quatro intenções. `:proximo` revalida uma etapa de cada vez; cada `SIM` confirma somente a ação atual. Planos não são gravados, decisões sim. O modelo não modifica
 nada antes da confirmação do jogador e não autoriza rotinas.
 
 `:acoes` exibe o contrato textual para ações avançadas. Também aceitamos
 `:ação {"kind":"rest","days":2}` com validação estrita do motor. Não tratar a
 existência de uma regra no contrato como disponibilidade na situação particular.
+
+### História e ambientação literária
+
+`:historia [assunto]` organiza acontecimentos recentes já conhecidos, sem conferir
+ao narrador acesso a segredos. Com modelo local configurado, o modelo pode
+selecionar o foco dentre esses registros, não inventar afirmações.
+`:narrar [fala] [assunto]` é um pedido explícito de ambientação opcional. O texto
+literário aparece separado do resumo factual, não é citação, não é um fato
+canônico, não é guardado e nunca concede recursos, informação ou autoridade.
+Sem modelo local, há somente a apresentação determinística dos registros.
+Consulte [MASTER.md](MASTER.md) para o contrato e as provas.
 
 ### Gravação e retomada
 

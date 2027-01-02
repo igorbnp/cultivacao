@@ -1,4 +1,5 @@
 // Rendering is read-only: no prose below invents NPC speech, intent, or effects.
+import {knownName} from './master-narrative.mjs';
 const resourceNames={food:'comida',water:'água',coin:'moedas',materials:'materiais',essence:'essência'};
 const resourceLine=inventory=>Object.entries(inventory??{}).map(([kind,n])=>`${resourceNames[kind]??kind}: ${n}`).join(' | ');
 const stripControls=s=>s.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu,' ');
@@ -9,12 +10,14 @@ export const safeLine = s=>stripControls(String(s));
 function row(s) {return safeLine(s)}
 function section(s,entries){return entries.length?`\n${s}\n`+entries.map(row).join('\n'):''}
 function jobName(j){return roleNames[j]??j}
-export function scene(v){
+export function scene(v,{compact=false}={}){
   const w=v.world,a=w.actor;
   const title=`DIA ${v.day}  •  ANO ${v.year}  •  ${safeLine(v.genre?.profile?.name??v.genre?.id??'Mundo de cultivo')}`;
   const state=`${a.name} | ${w.age} anos | ${a.alive?'Vivo':'Morto'} | nível ${a.rank} | saúde ${a.hp}/${a.maxHp} | energia ${a.energy}/${a.maxEnergy}`;
   const location=`${w.site?.name??w.region?.name??'Local não projetado'} • ${w.world.name}`;
-  const lines=[title,row(state),row(location),row(w.site?.description??''),row(resourceLine(a.inventory)),v.pending?row(`Compromisso em curso: ${kindNames[v.pending.action.kind]??v.pending.action.kind} até o dia ${v.pending.dueDay}.`):v.needsDecision?'Você pode agir.':'Nenhuma decisão disponível.'];
+  const introduction=a.alive?`${a.name} está em ${w.site?.name??w.region?.name??'um local não detalhado'}, no mundo ${w.world?.name??'não identificado'}.`:`A trajetória de ${a.name} terminou; o mundo continua.`;
+  const lines=[title,row(introduction),row(state),row(location),row(w.site?.description??''),row(resourceLine(a.inventory)),v.pending?row(`Compromisso em curso: ${kindNames[v.pending.action.kind]??v.pending.action.kind} até o dia ${v.pending.dueDay}.`):v.needsDecision?'Você pode agir.':'Nenhuma decisão disponível.'];
+  if(compact)return lines.join('\n')+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
   const near=(v.society?.localPeople??w.actors??[]).map(n=>`  ${n.name} [${n.id}] — ${jobName(n.role??n.profession)}; vínculo ${n.relation??'desconhecido'}`);
   const work=(v.society?.opportunities?.jobs??[]).map(j=>`  ${jobName(j.profession)} — ${j.daily?.coin??j.coinWage} moedas/dia, ${j.daily?.food??0} comida, ${j.daily?.water??0} água.`);
@@ -25,9 +28,9 @@ export function scene(v){
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
- return outcomes.length?outcomes.map(o=>outcome(o)).join('\n'):'Nenhum resultado recente registrado para este protagonista.';
+ return outcomes.length?outcomes.map(o=>outcome(o,view)).join('\n'):'Nenhum resultado recente registrado para este protagonista.';
 }
-export function outcome(o){
+export function outcome(o,view=null){
  const r=o.result??{}, interval=`Dia ${o.startDay}→${o.endDay}`, label=kindNames[o.kind]??o.kind;
  let desc;
  if(!o.ok)desc='Não concluído: '+(o.reason??'motivo não registrado');
@@ -35,30 +38,30 @@ export function outcome(o){
 
  else if(r.type==='talked'){
    const advice=r.advice??{}, job=advice.localJob, training=advice.apprenticeship;
-   desc=`Conversa com ${r.target}. Assunto: ${r.topic}.`;
+   desc=`Conversa com ${knownName(view,r.target)}. Você falou sobre: ${r.topic}.`;
    if(r.observedGoals?.length)desc+=' Motivos conhecidos: '+r.observedGoals.join('; ')+'.';
-   if(job)desc+=` Ofício disponível: ${jobName(job.profession)}, ${job.daily?.coin??job.coinWage} moedas/dia.`;
-   if(training)desc+=` Aprendizado disponível: ${training.name}, ${training.progress}/${training.neededDays} dias de experiência.`;
+   if(job)desc+=` Conselho registrado: há trabalho de ${jobName(job.profession)}, ${job.daily?.coin??job.coinWage} moedas/dia.`;
+   if(training)desc+=` ${training.name} aparece como opção de aprendizado: ${training.progress}/${training.neededDays} dias de experiência; a presença e os meios ainda precisam ser confirmados.`;
    if(advice.sectOpportunities?.length)desc+=` ${advice.sectOpportunities.length} oportunidade(s) de serviço em seita conhecidas.`;
    if(advice.market)desc+=` Preços locais: ${resourceLine(advice.market)}.`;
  }
- else if(r.type==='arrived')desc=`Chegou a ${r.site} após ${r.days} dias.`;
+ else if(r.type==='arrived')desc=`Chegou a ${knownName(view,r.site)} após ${r.days} dias.`;
  else if(r.type==='rested')desc=`Descansou ${r.days} dia(s); energia ${r.energy}, saúde ${r.hp}.`;
  else if(r.type==='bought'||r.type==='basket-bought')desc=`Pagou ${r.coin} moedas; comprou ${resourceLine(r.goods)}.`;
  else if(r.type==='sought')desc=`Pessoas encontradas: ${(r.matches??[]).map(m=>m.name+' ['+m.id+']').join(', ')||'nenhuma'}.`;
  else if(r.type==='interrupted'||r.type==='society-interrupted')desc=`Interrompido: ${r.cause??r.reason}.`;
 
  else if(r.type==='admission-inquired')desc=`A liderança de ${r.institution} informou as condições de ingresso (${r.mode==='periodic'?'cerimônia periódica':r.mode==='sponsored'?'patrocínio':r.mode==='closed'?'ingresso fechado':r.mode}). ${r.reason??''}`+(r.calendar?` Inscrições: dias ${r.calendar.opens} a ${r.calendar.closes}; janela de exames: ${r.calendar.examFrom} a ${r.calendar.examUntil}.`:'');
- else if(r.type==='sponsorship-granted')desc=`Patrocínio concedido por ${r.sponsor} para ${r.institution}, estágio ${r.tier}. ${r.reason}.`;
+ else if(r.type==='sponsorship-granted')desc=`Patrocínio concedido por ${knownName(view,r.sponsor)} para ${knownName(view,r.institution)}, estágio ${r.tier}. ${r.reason}.`;
  else if(r.type==='application-filed')desc=`Candidatura ${r.application} registrada. Examinador: ${r.examiner}; comparecimento no dia ${r.examDay}, por ${r.examDuration} dia(s).`;
  else if(r.type==='exam-passed'||r.type==='exam-failed')desc=`Exame ${r.application??''}: ${r.type==='exam-passed'?'aprovado':'reprovado'}; presença registrada em ${r.attendedDays??0} dia(s).`+(r.result?` Avaliação ${r.result.score}; mínimo ${r.result.threshold}.`:'')+(r.reason?' Motivo: '+r.reason:'');
  else if(r.type==='seat-granted')desc=`Vaga ${r.seat} reservada para candidatura ${r.application}. A aceitação do candidato ainda é necessária.`;
  else if(r.type==='seat-declined')desc=`Vaga ${r.seat} recusada. Nenhuma admissão ocorreu.`;
  else if(r.type==='admitted')desc=`Entrou em ${r.institution}, estágio ${r.tier}, pela candidatura ${r.application} e aceitação da vaga ${r.seat}.`;
  else if(r.type==='demonstration-completed'||r.type==='demonstration-interrupted')desc=`Demonstração ${r.type==='demonstration-completed'?'concluída':'interrompida'}: ${r.days} dia(s) praticados diante de ${r.mentor}.`+(r.skill?` Competência: ${r.skill}.`:'')+(r.trust!==undefined?` Vínculo registrado: ${r.trust}.`:'');
- else if(r.type==='mentor-offered')desc=`${r.teacher} apresentou a oferta ${r.offer}, ${r.days} dia(s) a ${r.coinPerDay} moedas/dia. ${r.reason??''} Estudo ainda não começou.`;
+ else if(r.type==='mentor-offered')desc=`${knownName(view,r.teacher)} apresentou a oferta ${r.offer}, ${r.days} dia(s) a ${r.coinPerDay} moedas/dia. ${r.reason??''} Estudo ainda não começou.`;
  else if(r.type==='mentor-declined')desc=`Oferta de orientação ${r.offer} recusada.`;
- else if(r.type==='mentorship-completed'||r.type==='mentorship-interrupted')desc=`Orientação ${r.type==='mentorship-completed'?'concluída':'interrompida'}: ${r.days} dia(s) de ensino, ${r.coinPaid} moedas pagas.`+(r.mentor?` Mestre: ${r.mentor}.`:'')+(r.skill?` Competência: ${r.skill}.`:'')+(r.learned===true?' Houve ganho de competência.':r.learned===false?' Sem ganho de nível registrado.':'')+(r.method?` Método aprendido: ${r.method}.`:'');
+ else if(r.type==='mentorship-completed'||r.type==='mentorship-interrupted')desc=`Orientação ${r.type==='mentorship-completed'?'concluída':'interrompida'}: ${r.days} dia(s) de ensino, ${r.coinPaid} moedas pagas.`+(r.mentor?` Mestre: ${knownName(view,r.mentor)}.`:'')+(r.skill?` Competência: ${r.skill}.`:'')+(r.learned===true?' Houve ganho de competência.':r.learned===false?' Sem ganho de nível registrado.':'')+(r.method?` Método aprendido: ${r.method}.`:'');
  else if(r.type==='recruit-application-filed')desc=`Candidato ${r.candidate} aceitou convite e marcou exame ${r.application} no dia ${r.examDay} por ${r.examDuration} dia(s). A admissão não ocorreu ainda.`;
  else if(r.type==='recruit-consent-pending')desc=`O convite não virou candidatura. ${r.reason??''}`;
  else if(r.type==='recruit-exam-assessed')desc=`Exame do candidato ${r.candidate}: ${r.outcome==='exam-passed'?'aprovado':'reprovado'} após ${r.attendance} dia(s) de presença.`;
@@ -81,17 +84,56 @@ export function outcome(o){
  else if(r.type==='governance-interrupted')desc=`Negociação interrompida: ${r.reason}.`; else desc=stringify(r);
  return row(`${interval} | ${label}: ${desc}`);
 }
+export function describeAction(x,view=null){
+ const person=id=>knownName(view,id);
+ switch(x.kind){
+  case 'talk':return `Conversar com ${person(x.target)} sobre ${x.topic}`;
+  case 'apprentice':return `Aprender com ${person(x.mentor)} por ${x.days} dias`;
+  case 'work':return `Trabalhar como ${jobName(x.profession)} por ${x.days} dias`;
+  case 'rest':return `Descansar por ${x.days} dias`;
+  case 'live':return `Deixar passar ${x.days} dias`;
+  case 'seek':return `Procurar ${jobName(x.role)} no local`;
+  case 'buy':return `Comprar ${x.amount} de ${resourceNames[x.resource]??x.resource}`;
+  case 'basket':return `Abastecer: ${resourceLine(Object.fromEntries(Object.entries(x).filter(([k])=>k!=='kind')))}`;
+  case 'travel':return `Viajar para ${person(x.to)}`;
+  case 'cultivate':return `Praticar ${x.discipline} por ${x.days} dias`;
+  case 'request-mentor':return `Solicitar formação ${x.skill} com ${person(x.mentor)} por ${x.days} dias`;
+  case 'apply-admission':return `Candidatar-se à instituição ${person(x.institution)}, via ${x.route}`;
+  default:return safeLine(stringify(x));
+ }
+}
+export function formatPlan(plan,view=null){
+ if(!plan)return 'Não há plano de intenções em curso.';
+ return [`Plano de intenções (${plan.source==='model'?'modelo local':'frases offline'}), sem execução automática:`,...plan.steps.map((s,i)=>`  ${i+1}. ${i<plan.index?'[decisão registrada]':i===plan.index?'[próxima confirmação]':'[depende do estado futuro]'} ${describeAction(s,view)}`),'As etapas seguintes não estão autorizadas nem têm sucesso garantido. O plano sugerido não é gravado no save; apenas decisões confirmadas. Use :proximo para reavaliar a próxima, ou :cancelar para abandonar.'].join('\n');
+}
+function observationText(r){
+ const f=r.fields??{},lines=[];
+ if(Object.hasOwn(f,'world.site')&&f['world.site']){
+   const s=f['world.site'];lines.push(`Você observa ${s.name??s.id}. ${s.description??''}`);
+ }
+ if(Object.hasOwn(f,'world.actors'))lines.push('Pessoas visíveis: '+(f['world.actors'].map(a=>`${a.name} [${a.id}]`).join(', ')||'nenhuma'));
+ if(Object.hasOwn(f,'world.routes'))lines.push('Caminhos conhecidos: '+(f['world.routes'].map(a=>`${a.name}, ${a.days} dia(s)`).join('; ')||'nenhum'));
+ if(Object.hasOwn(f,'world.actor')){
+   const a=f['world.actor'];lines.push(`${a.name}: saúde ${a.hp}/${a.maxHp}, energia ${a.energy}/${a.maxEnergy}, nível ${a.rank}. ${resourceLine(a.inventory)}`);
+ }
+ if(Object.hasOwn(f,'recentOutcomes'))lines.push((f.recentOutcomes??[]).slice(-6).map(o=>outcome(o)).join('\n')||'Nenhum desfecho recente registrado.');
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes']);
+ const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)));
+ if(Object.keys(other).length)lines.push(stringify(other));
+ return lines.join('\n');
+}
 export function result(r,view){
  switch(r.status){
-  case 'observação': return 'Observação — nenhum dia avançado.\n'+stringify(r.fields);
-  case 'proposta': return 'Intenção proposta (não executada): '+stringify(r.action)+'\nPrevisão (não garantia): '+stringify(r.preview)+'\nNecessidades diárias continuam; confirme '+r.confirmation+' ou :cancelar.';
+  case 'observação': return `Observação${r.asOf?' do dia '+r.asOf.day+', revisão '+r.asOf.revision:''} — nenhum dia avançado.\n`+observationText(r);
+  case 'proposta': return 'Intenção proposta (não executada): '+describeAction(r.action,view)+'\nAção exata: '+stringify(r.action)+'\nPrevisão (não garantia): '+stringify(r.preview)+(r.plan?'\n'+formatPlan(r.plan,view):'')+'\nNecessidades diárias continuam; confirme '+r.confirmation+' ou :cancelar.';
   case 'salvo':case 'recuperado': {
     let out=`Decisão registrada no dia ${r.receipt.day}, revisão ${r.receipt.revision}.\n`;
     const recorded=[...(r.receipt.completedOwn??[]),...(view?.recentOutcomes??[])].filter(o=>o.requestId===r.requestId);
     const receipts=[...new Map(recorded.map(o=>[o.requestId,o])).values()];
-    out+=receipts.length?receipts.map(outcome).join('\n'):'Nenhuma conclusão registrada ainda; ação pode estar em curso.';
+    out+=receipts.length?receipts.map(o=>outcome(o,view)).join('\n'):'Nenhuma conclusão registrada ainda; ação pode estar em curso.';
     if(r.stopped)out+='\n'+r.stopped;
-    return out+(view?'\n'+scene(view):'\nProjeção indisponível; retome e consulte :ultimo e :diario.');
+    if(r.plan)out+='\n'+formatPlan(r.plan,view);
+    return out+(view?'\n'+scene(view,{compact:true}):'\nProjeção indisponível; retome e consulte :ultimo e :diario.');
   }
   default:return (r.status??'informação')+': '+(r.reason??r.stopped??'')+(view&&r.companionDecisions!==undefined?'\n'+scene(view):'');
  }
@@ -100,6 +142,10 @@ export const help=`COMANDOS E INTENÇÕES
 :ver          cena atual (sem passar tempo)
 :ficha        habilidades, posses e saúde
 :diario       resultados recentes registrados pelo motor
+:historia [assunto]    crônica conhecida; modelo local opcional só seleciona o foco
+:narrar [fala] [assunto]   ambientação literária opcional, não canônica e não gravada
+:plano        intenções sugeridas em curso
+:proximo      revalidar a próxima etapa; ainda exige confirmação
 :detalhes     projeção integral do seu personagem (JSON)
 :ultimo       última decisão própria registrada (para retomada segura)
 :acoes        contrato de ações para intenções avançadas
@@ -109,7 +155,8 @@ export const help=`COMANDOS E INTENÇÕES
 :sair         fechar; decisões aceitas permanecem gravadas
 
 Você pode agir por texto, por exemplo:
-  Quero conversar com Lin Bo sobre aprender o ofício
+  Quero conversar com meu pai para aprender cerâmica
+  Quero conversar com Lin Bo sobre aprender o ofício e depois trabalhar como artesão por três dias
   aprender com Lin Bo por 7 dias
   trabalhar como agricultor por 3 dias
   comprar 5 comida
@@ -123,7 +170,7 @@ Você pode agir por texto, por exemplo:
   ver pactos / ver portais / ver correio
   enviar carta para Lin Bo em até 30 dias: mensagem
 Para ações fora da tradução de frases, use :ação seguido de objeto JSON.
-O modo offline reconhece frases simples sem IA. Configure modelo local
+O modo offline reconhece frases e sequências explícitas sem IA. Configure modelo local
 com --provider ollama ou openai-compatible, --url e --model para interpretar
 intenções adicionais. Cada proposta exige confirmação, inclusive da IA.
 O modelo não controla o mundo; decisão aceita não implica sucesso.`;

@@ -47,8 +47,8 @@ test('proposal/observations never mutate; stale confirmation refuses; exact conf
 test('solo steward never uses p projection or reveals q outcomes; actual action validity checked by store',async()=>{
   const p=structuredClone(view),q=structuredClone(view);q.world.actor.id='q';q.world.actor.name='SECRET-Q';p.pending=null;
   const actions=[];
-  const store={view:actor=>structuredClone(actor==='p'?p:q),preview:()=>({ok:true,duration:3}),submit:(aid,act)=>{
-    actions.push([aid,act]);if(aid==='p')p.pending={dueDay:p.day+3};else{p.day+=3;p.pending=null;}return {ok:true,receipt:aid==='p'?{revision:4}:{name:'SECRET-Q'}};
+  const store={view:actor=>structuredClone(actor==='p'?p:q),preview:()=>({ok:true,duration:3}),submit:(aid,act,_rev,id)=>{
+    actions.push([aid,act]);if(aid==='p')p.pending={dueDay:p.day+3,requestId:id};else{p.day+=3;p.pending=null;}return {ok:true,receipt:aid==='p'?{revision:4}:{name:'SECRET-Q'}};
   }};
   const s=new Session(store,{idFactory:()=>String(actions.length)});await s.propose('descansar 3 dias');
   const r=await s.confirm('SIM');assert.deepEqual(actions.map(x=>x[0]),['p','q']);assert.equal(r.companionDecisions,1);
@@ -60,9 +60,9 @@ test('display uses actual scene values and strips untrusted terminal controls',(
 });
 test('a committed player decision is not falsely reported unconfirmed when auxiliary stewardship fails', async()=>{
  const p=structuredClone(view),q=structuredClone(view);p.pending=null;q.world.actor.id='q';
- const s=new Session({view:a=>a==='p'?p:q,preview:()=>({ok:true,duration:1}),submit:(a)=>{
+ const s=new Session({view:a=>a==='p'?p:q,preview:()=>({ok:true,duration:1}),submit:(a,_act,_rev,id)=>{
    if(a==='q')throw Error('fault after player commit');
-   p.pending={dueDay:p.day+1};return {ok:true,receipt:{revision:4,day:p.day}};
+   p.pending={dueDay:p.day+1,requestId:id};return {ok:true,receipt:{revision:4,day:p.day}};
  }},{idFactory:()=>'request'});
  await s.propose('descansar por 1 dia');
  const r=await s.confirm('SIM');
