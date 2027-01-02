@@ -5,6 +5,7 @@ export function taskParticipants(s,x,p){
  const z=s.admissions, out=[];
  const add=(actor,role,mode='exclusive')=>{if(s.actors[actor]&&!out.some(v=>v.actor===actor&&v.mode===mode))out.push({actor,role,mode});};
  switch(x.kind){
+ case 'rivalry-series-round':add(p.participant,'fictional-series-participant');break;
  case 'talk':add(x.target,'interlocutor');break;
  case 'apprentice':case 'demonstrate-skill':case 'take-exam':case 'examine-recruit':add(p.mentor,'training-or-examination');break;
  case 'sect-duty':add(p.sectDuty?.mentor,'duty-supervisor');break;

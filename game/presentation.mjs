@@ -27,6 +27,7 @@ export function scene(v,{compact=false}={}){
   const houseDuty=(v.society?.opportunities?.sectDuties??[]).find(d=>d.member&&d.culturalPractice);if(houseDuty)lines.push(row('Prática da casa: '+houseDuty.culturalPractice.reason+' Currículo: '+houseDuty.culturalPractice.skill+'. Use "ver deveres".'));
   const recovery=v.society?.opportunities?.sectRecovery;if(recovery?.entitlement)lines.push(row('Recuperação da casa: '+recovery.entitlement.remaining+' dia(s) adquiridos; atualmente '+recovery.maxDays+' disponível(is). '+(recovery.eligible?'Digite "pedir recuperação por N dias".':recovery.reason??'')));
   if(v.clanSuccession?.length)lines.push('Sucessão institucional: use "ver sucessão do clã". Designação não transfere título; a herança pessoal é separada.');
+  if(v.rivalrySeries?.some(m=>['offered','active'].includes(m.status)))lines.push('Série presencial conhecida: ver séries de rivalidade; cada rodada depende da sua decisão e da outra pessoa. Retirada é possível.');
   if(compact)return lines.join('\n')+geoSceneHint(v)+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
   const near=(v.society?.localPeople??w.actors??[]).map(n=>`  ${n.name} [${n.id}] — ${jobName(n.role??n.profession)}; vínculo ${n.relation??'desconhecido'}`);
@@ -116,6 +117,10 @@ export function outcome(o,view=null){
  else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.${r.round?' Rodada '+r.round+' recebe candidaturas até dia '+r.closesAt+'; não há garantia ao primeiro requerente.':''}`;
  else if(r.type==='civic-grant-issued')desc=`Auxílio ${r.petition}: ${r.amount} de ${resourceNames[r.resource]??r.resource} retirados da tesouraria; transporte e entrega local ainda necessários.`;
  else if(r.type==='civic-mandate-granted'||r.type==='civic-mandate-revoked'||r.type==='civic-mandate-declined')desc=`Mandato ${r.petition}: ${r.type==='civic-mandate-granted'?'concedido até dia '+r.endsAt:r.type==='civic-mandate-revoked'?'revogado':'recusado'}.`;
+ else if(r.type==='rivalry-series-offered')desc='Série '+r.offer+' oferecida; aguarda decisões independentes até dia '+r.expiry+'. Nenhum dano ocorreu.';
+ else if(r.type==='rivalry-series-round')desc='Rodada '+r.round+' de '+r.offer+' concluída após as duas decisões. Saúde posterior: '+r.participants.map((id,j)=>id+' '+r.hp[j]+(r.alive[j]?'':' (morto)')).join('; ')+(r.politicalIncident?'; ocorrência testemunhada '+r.politicalIncident:'')+'. Nenhum título transferido.';
+ else if(r.type==='rivalry-series-withdrawn')desc='Série encerrada por retirada; esta rodada não causou dano.';
+ else if(r.type==='rivalry-series-interrupted')desc='Série interrompida; nenhuma rodada concluída neste compromisso.';
  else if(r.type==='clan-mission-issued')desc=`Missão ${r.mission}: provisões reais ${resourceLine(r.provided)}; gasto da tesouraria no mercado ${r.expense} moedas; prazo dia ${r.expiresAt}. Não é saque de dinheiro pessoal nem missão já cumprida.`;
  else if(r.type==='clan-mission-closed')desc=`Missão ${r.mission} encerrada (${r.status}); devolução física ${resourceLine(r.returned)}, despesa registrada ${r.expense} moedas.`;
  else if(r.type==='clan-successor-offered')desc='Designação '+r.offer+' oferecida a '+(view?knownName(view,r.candidate):r.candidate)+'. Aguarda consentimento até dia '+r.expiresAt+'; nenhum título mudou.';
@@ -133,6 +138,9 @@ export function describeAction(x,view=null){
  const person=id=>knownName(view,id),political=geoActionLabel(x,person);
  if(political!==null)return political;
  switch(x.kind){
+  case 'offer-rivalry-series':return 'Oferecer série ficcional de '+x.roundLimit+' rodadas a '+person(x.target)+'; convite, não combate iniciado';
+  case 'rivalry-series-round':return 'Comprometer própria rodada '+x.round+' de '+x.offer+' ('+(x.stance==='focus'?'foco':'guarda')+'); exige outra decisão independente, risco de morte';
+  case 'withdraw-rivalry-series':return 'Retirar-se de '+x.offer+' sem dano nesta rodada';
   case 'clan-mission-provision':return `Solicitar provisões institucionais para ${x.purpose==='office-duty'?'dever local':'expedição'} em ${x.destination}, ${x.days} dias; tesouraria física e reservas`;
   case 'clan-mission-close':return `Encerrar missão ${x.mission}, devolver ${x.food} comida e ${x.water} água realmente disponíveis`;
   case 'clan-offer-successor':return 'Oferecer designação sucessória a '+person(x.target)+' (consentimento independente; nenhum título muda)';
@@ -200,6 +208,7 @@ function observationText(r){
    }
  }
  if(Object.hasOwn(f,'progression.contests'))lines.push(rivalryObservation(f['progression.contests']));
+ if(Object.hasOwn(f,'rivalrySeries')){const list=f.rivalrySeries??[];if(!list.length)lines.push('Nenhuma série própria conhecida.');for(const m of list){lines.push('Série '+m.id+': '+m.from+' e '+m.to+' — '+({offered:'oferta pendente',active:'em curso',withdrawn:'retirada',ended:'encerrada'}[m.status]??m.status)+', limite '+m.roundLimit+' rodadas, prazo dia '+m.expiresAt+'.');for(const r of m.rounds??[])lines.push('  Rodada '+r.round+', dia '+r.day+': '+r.participants.map((id,j)=>id+' saúde '+r.hp[j]+(r.alive[j]?'':' (morto)')).join('; ')+(r.politicalIncident?'; ocorrência '+r.politicalIncident:'')+'.');if(['active','offered'].includes(m.status))lines.push('Próxima rodada '+(m.rounds.length+1)+': escolha sua participação ou retirada; intenção alheia não é revelada antes das decisões.');}}
  if(Object.hasOwn(f,'geopolitics'))lines.push(geoObservation(f.geopolitics,f['world.site']));
  if(Object.hasOwn(f,'clans')){
    const c=f.clans;
@@ -229,7 +238,7 @@ function observationText(r){
 
  if(f.regional?.publicMeritEnabled){lines.push('Mérito regional: exige serviços proporcionais, duas manifestações locais independentes, prazos vigentes e decisão competente. Não é soberania.');for(const r of f.regional.seats??[])if(r.publicMerit)lines.push(`Assento ${r.id}: decisão dia ${r.publicMerit.day}; ${r.publicMerit.qualified?'mérito documentado':'mérito não confirmado'}; ${r.publicMerit.support.length} testemunhos, ${r.publicMerit.opposition.length} manifestações contrárias. A autoridade local permanece competente.`);}
  if(f.civic?.merit){const m=f.civic.merit;lines.push('Mérito cívico local; não equivale a soberania.'+(m.independenceRequired?' Vínculo remunerado direto impede endosso atual.':''));for(const r of m.rounds??[])lines.push(`Rodada ${r.id} no sítio ${r.site}: candidaturas até dia ${r.closesAt}; ${r.accepting?r.remaining+' vaga(s)':'aguarda decisão competente'}.`);for(const e of m.endorsements??[])lines.push(`Endosso ${e.id}: ${e.role==='public-adviser'?'conselheiro público não adjudicador':'morador independente'} ${e.resident}; ${({offered:'aguarda resposta',support:'apoio',oppose:'oposição',expired:'expirado'})[e.status]??e.status} (não é voto da população inteira).`);}
- const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession','clanMission','clans']);
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession','clanMission','rivalrySeries','clans']);
  const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)).map(([k,v])=>k==='civic'&&v?.merit?[k,{services:v.services,petitions:v.petitions}]:[k,v]));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');
@@ -305,6 +314,8 @@ Você pode agir por texto, por exemplo:
   restringir estrada [rota ID] por 30 dias devido à ocorrência [ID] (autoridade)
   pedir audiência a [pessoa] sobre [ocorrência] por 30 dias oferecendo 30 moedas por 5 comida e 5 água
   aceitar audiência [ID] / recusar audiência [ID] / encerrar audiência [ID]
+  ver séries de rivalidade / propor série a [pessoa presente] em corpo por 6 rodadas
+  escolher rodada 1 da série [ID] com foco|guarda / retirar-se da série [ID]
   ver desafios / propor rivalidade a [pessoa presente] em corpo
   responder ao desafio [ID] com enfrentar|recuar (confronto pode ser fatal)
   revogar restrição [ID] / enviar relato geopolítico [ID] para [pessoa conhecida] em até 365 dias

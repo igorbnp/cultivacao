@@ -14,7 +14,7 @@
     "test:sim:browser": "node tests/simulator-browser.mjs",
     "stress:sim": "node tests/simulator-world-stress.mjs",
     "play": "node game/play.mjs",
-    "test:rpg": "node --test --test-concurrency=2 game/session.test.mjs game/play.test.mjs game/store.test.mjs game/serialization.test.mjs game/history.test.mjs game/master-next.test.mjs game/master-runtime.test.mjs game/master-context.test.mjs game/rival-planner.test.mjs game/rival-cli.test.mjs game/rival-contest.test.mjs game/npc-ambitions-runtime.test.mjs game/geopolitical-ui.test.mjs game/clan-succession-ui.test.mjs game/scenario.test.mjs game/engine/*.test.mjs",
+    "test:rpg": "node --test --test-concurrency=2 game/session.test.mjs game/play.test.mjs game/store.test.mjs game/serialization.test.mjs game/history.test.mjs game/master-next.test.mjs game/master-runtime.test.mjs game/master-context.test.mjs game/rival-planner.test.mjs game/rival-cli.test.mjs game/rival-contest.test.mjs game/npc-ambitions-runtime.test.mjs game/geopolitical-ui.test.mjs game/clan-succession-ui.test.mjs game/rivalry-series-ui.test.mjs game/scenario.test.mjs game/engine/*.test.mjs",
     "bench:rpg:era": "node game/bench-era.mjs",
     "test:rpg:rival-long": "node game/rival-trajectory.long.mjs 20270103 140 xianxia && node game/rival-trajectory.long.mjs 20270117 140 xuanhuan",
     "test:rpg:long": "node --test game/engine/integral-fresh-xian-rank1-replay.long.mjs",
