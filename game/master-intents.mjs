@@ -58,6 +58,7 @@ export function visibleIdentifiers(view){
  walk(view);return ids;
 }
 export function referencesVisible(action,view){
+ if(['rivalry-series-round','withdraw-rivalry-series'].includes(action.kind)&&!(view.rivalrySeries??[]).some(m=>m.id===action.offer&&[m.from,m.to].includes(view.world?.actor?.id)&&['offered','active'].includes(m.status)))return false;
  if(action.kind==='civic-answer-endorsement'&&!(view.civic?.merit?.endorsements??[]).some(e=>e.id===action.endorsement&&e.resident===view.world?.actor?.id&&e.status==='offered'))return false;
  if(action.kind==='civic-request-endorsement'&&!(view.civic?.services??[]).some(r=>r.site===action.site))return false;
  if(action.kind==='clan-mission-close'&&!(view.clanMission?.records??[]).some(m=>m.id===action.mission&&m.status==='open'))return false;
@@ -68,4 +69,4 @@ export function referencesVisible(action,view){
 }
 export function isDeprecatedAction(x){return ['send','join-sect','recruit','learn-method'].includes(x?.kind)||x?.kind==='study'&&Object.hasOwn(x,'mentor')}
 export function isLineageAction(x){return ['continue-lineage','retire-lineage'].includes(x?.kind)}
-export function isPlanSafeStep(x){return x?.kind!=='routine'&&!isDeprecatedAction(x)&&!isLineageAction(x)&&!['enroll-cast','release-cast'].includes(x?.kind)}
+export function isPlanSafeStep(x){return x?.kind!=='routine'&&!isDeprecatedAction(x)&&!isLineageAction(x)&&!['enroll-cast','release-cast','offer-rivalry-series','rivalry-series-round','withdraw-rivalry-series'].includes(x?.kind)}
