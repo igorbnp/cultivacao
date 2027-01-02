@@ -15,11 +15,11 @@ export function validateScenario({scenario,scenarioNamed,fullSimulation=false,cr
  if(!Number.isSafeInteger(named)||named<128||named>20000)throw Error('--scenario-named exige inteiro de 128 a 20000.');
  return Object.freeze({name:GREAT_CLANS,named,affiliates:GREAT_CLANS_AFFILIATES,genre:genre??'xianxia',...(fullSimulation?{fullSimulation:true}:{})});
 }
-export function createScenario(spec,{regionalMerit=false,rivalrySeries=false,npcRecovery=false,npcLivelihoodResilience=false,clanCrisisExchange=false}={}){
+export function createScenario(spec,{regionalMerit=false,rivalrySeries=false,npcRecovery=false,npcLivelihoodResilience=false,clanCrisisExchange=false,npcCrisisCollector=false}={}){
  if(spec.fullSimulation!==undefined&&typeof spec.fullSimulation!=='boolean')throw Error('Perfil integral deve ser booleano explícito.');
  if(spec.fullSimulation===true){regionalMerit=true;rivalrySeries=true;npcRecovery=true;npcLivelihoodResilience=true;}
  const {world}=makeMacroWorld({namedPerClan:spec.named,targetAffiliates:spec.affiliates,genre:spec.genre});
- return createCampaign({world,prologueYears:0,ruleset:'dynasty-livelihood-civic-npc-v1',wideLedger:true,creative:true,culturePractice:true,mystery:true,regional:true,clans:true,cast:true,geopolitics:true,clanSuccession:true,clanMission:true,civicMerit:true,regionalMerit,rivalrySeries,npcRecovery,npcLivelihoodResilience,clanCrisisExchange});
+ return createCampaign({world,prologueYears:0,ruleset:'dynasty-livelihood-civic-npc-v1',wideLedger:true,creative:true,culturePractice:true,mystery:true,regional:true,clans:true,cast:true,geopolitics:true,clanSuccession:true,clanMission:true,civicMerit:true,regionalMerit,rivalrySeries,npcRecovery,npcLivelihoodResilience,clanCrisisExchange,npcCrisisCollector});
 }
 export function scenarioPremise(spec){return [
  'CENÁRIO HISTÓRICO PREPARADO — Dois grandes clãs ('+(spec.genre==='xuanhuan'?'Xuanhuan':'Xianxia')+')',

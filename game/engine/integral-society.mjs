@@ -1,3 +1,4 @@
+import {emergencyCollector,settleEmergencyCollector} from './integral-npc-crisis-collector.mjs';
 import {needsAlternateLivelihood} from './integral-npc-livelihood-resilience.mjs';
 import {npcRecoveryEnabled,inRecovery,recoverEnergy,clearRecoveryIfRested,protectedFutureSpan} from './integral-npc-recovery.mjs';
 import {civicMeritDecisionPeople} from './integral-civic.mjs';
@@ -479,6 +480,7 @@ function npcChoices(s,occupied){
 
   if(draw>0){move(site.stock,a.inventory,'water',draw);a.energy--;a.traits.lastChoice={day:s.day,kind:'draw-water-for-subsistence',water:draw};continue;}
   if(a.inventory.food>=3&&a.inventory.water>=3&&a.inventory.coin>=10&&s.day%7!==0)continue;
+  const emergency=!leaders?.has(a.id)?emergencyCollector(s,a,site):null;if(emergency){settleEmergencyCollector(s,a,site,emergency);continue;}
   const primary=offerFor(s,a,declared),hasAmbition=ambitions&&s.society.npcAmbitions.people[a.id]&&!leaders.has(a.id),secondary=!primary&&hasAmbition?['artisan','farmer','gatherer','worker'].map(k=>offerFor(s,a,k)).filter(Boolean).sort((u,v)=>v.daily.coin-u.daily.coin)[0]:null,offer=primary??alternate??secondary??(['mentor','governor','teacher'].includes(declared)?null:offerFor(s,a,'gatherer'));
   if(!offer)continue;const d=offer.daily;
   if(!int(a.inventory.food,0,Number.MAX_SAFE_INTEGER-d.food)||!int(a.inventory.water,0,Number.MAX_SAFE_INTEGER-d.water)||!int(a.inventory.coin,0,Number.MAX_SAFE_INTEGER-d.coin))continue;
