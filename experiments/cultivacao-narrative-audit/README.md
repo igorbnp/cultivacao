@@ -1,5 +1,5 @@
 # Prova portátil de memória narrativa
-Não altera nenhum motor existente ou save. 
+Não altera nenhum motor existente ou save.
 ```
 node --test narrative.test.mjs
 node scale.mjs
