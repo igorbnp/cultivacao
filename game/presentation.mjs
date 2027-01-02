@@ -32,7 +32,7 @@ export function scene(v,{compact=false}={}){
   const apprentice=(v.society?.opportunities?.apprenticeships??[]).map(j=>`  ${j.name} [${j.mentor}] — ${j.skill}; experiência ${j.progress}/${j.neededDays} dias.`);
   const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to}] — ${r.days} dia(s).`);
   const institutions=(v.society?.institutions??[]).map(i=>`  ${i.name??i.id} [${i.id}]`);
-  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
+  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.clans?'\nClãs e pavilhões: digite "ver clã".':'')+(v.regional?'\nCoordenação regional: digite "ver assentos regionais".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
@@ -108,6 +108,10 @@ export function outcome(o,view=null){
  else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.`;
  else if(r.type==='civic-grant-issued')desc=`Auxílio ${r.petition}: ${r.amount} de ${resourceNames[r.resource]??r.resource} retirados da tesouraria; transporte e entrega local ainda necessários.`;
  else if(r.type==='civic-mandate-granted'||r.type==='civic-mandate-revoked'||r.type==='civic-mandate-declined')desc=`Mandato ${r.petition}: ${r.type==='civic-mandate-granted'?'concedido até dia '+r.endsAt:r.type==='civic-mandate-revoked'?'revogado':'recusado'}.`;
+ else if(r.type==='clan-interrupted')desc='Administração interrompida: '+r.reason;
+ else if(r.type?.startsWith('clan-'))desc=stringify(r);
+ else if(r.type==='regional-interrupted')desc='Coordenação interrompida: '+r.reason;
+ else if(r.type?.startsWith('regional-'))desc=stringify(r);
  else if(r.type==='civic-interrupted')desc=`Ação cívica interrompida: ${r.reason}.`;
  else if(r.type==='governance-interrupted')desc=`Negociação interrompida: ${r.reason}.`; else desc=stringify(r);
  return row(`${interval} | ${label}: ${desc}`);

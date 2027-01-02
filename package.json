@@ -17,7 +17,13 @@
     "test:rpg": "node --test --test-concurrency=2 game/session.test.mjs game/play.test.mjs game/store.test.mjs game/serialization.test.mjs game/history.test.mjs game/master-next.test.mjs game/master-runtime.test.mjs game/rival-planner.test.mjs game/rival-cli.test.mjs game/rival-contest.test.mjs game/npc-ambitions-runtime.test.mjs game/engine/*.test.mjs",
     "bench:rpg:era": "node game/bench-era.mjs",
     "test:rpg:rival-long": "node game/rival-trajectory.long.mjs 20270103 140 xianxia && node game/rival-trajectory.long.mjs 20270117 140 xuanhuan",
-    "test:rpg:long": "node --test game/engine/integral-fresh-xian-rank1-replay.long.mjs"
+    "test:rpg:long": "node --test game/engine/integral-fresh-xian-rank1-replay.long.mjs",
+    "bench:rpg:clans": "node game/bench-clan-scale.mjs",
+    "bench:rpg:clan-year": "node game/bench-clan-year.mjs",
+    "bench:rpg:clan-negative": "node game/bench-clan-payroll-negative.mjs",
+    "bench:rpg:clan-composed": "node game/bench-clan-npc.mjs",
+    "bench:rpg:clan-custody": "node game/bench-clan-custody.mjs",
+    "bench:rpg:clan-gate": "node game/bench-clan-gate.mjs"
   },
   "engines": {
     "node": ">=22"

@@ -22,6 +22,13 @@ export function taskParticipants(s,x,p){
  case 'accept-instruction':add(s.technique?.offers[x.offer]?.teacher,'teacher');break;
  case 'propose-household':case 'plan-descendant':case 'propose-guardian':case 'share-memory':case 'tell-rumor':add(x.target,'interlocutor');break;
  case 'respond-household':case 'respond-descendant':case 'respond-guardian':add(s.society.continuity?.offers[x.offer]?.from,'interlocutor');break;
+ case 'regional-request-endorsement':add(p.resident,'constituency');break;
+ case 'regional-propose-seat':add(p.official,'official');break;
+ case 'regional-budget':case 'regional-return-budget':add(s.regional?.seats[p.seat]?.official,'official','presence-check');break;
+ case 'regional-answer-endorsement':add(s.regional?.ballots[p.ballot]?.applicant,'applicant','presence-check');break;
+ case 'clan-request-license':add(p.official,'official');break;
+ case 'clan-petition-gate':case 'clan-renew-license':add(p.official,'official');break;
+ case 'clan-appoint-officer':add(p.officer,'local-appointee');break;
  case 'civic-petition':add(p.official,'official');break;
  case 'civic-grant':add(s.civic?.petitions[x.petition]?.official,'official','presence-check');break;
  case 'offer-compact':add(s.society.institutions[p.to]?.leader,'representative','presence-check');break;

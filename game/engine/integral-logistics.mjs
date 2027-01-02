@@ -326,6 +326,7 @@ function validEdge(s,e){
  }
  return e.kind==='site'&&!e.gate&&siteRoutes(s,e.from).some(r=>!r.macroRouteId&&r.id===e.route&&r.toSite===e.to&&r.days===e.days);
 }
+function validInstitutionalReportSender(s,key,j){const tr=s.clans?.reportTransit?.[key],b=tr&&s.clans.branches[tr.branch];return !!b&&tr.officer===j.from&&tr.recipient===j.to&&s.actors[j.from]&&b.officerHistory?.some((h,i)=>h.actor===j.from&&h.appointedAt<=j.dispatchedAt&&(!b.officerHistory[i+1]||b.officerHistory[i+1].appointedAt>=j.dispatchedAt))&&b.site===j.origin&&j.text==='Relatório material do pavilhão '+b.id&&resources.every(k=>j.manifest[k]===0);}
 export function validateLogistics(s){
  try{
   if(s.logistics===undefined)return true;
@@ -335,7 +336,7 @@ export function validateLogistics(s){
   if(Object.values(s.actors).some(a=>a.travel&&(a.travel.gatePassage||gateRoute(s.routes[a.travel.routeId]))&&!authorizedGateArrival(s,a)))return false;
   const acknowledged=new Set();
   for(const [key,j] of Object.entries(l.jobs)){
-   if(key!==j.id||!/^courier-[1-9][0-9]*$/.test(key)||Number(key.slice(8))>l.sequence||!wasControlledActor(s,j.from)||!s.actors[j.to]||
+   if(key!==j.id||!/^courier-[1-9][0-9]*$/.test(key)||Number(key.slice(8))>l.sequence||!wasControlledActor(s,j.from)&&!validInstitutionalReportSender(s,key,j)||!s.actors[j.to]||
    !siteRegion(j.origin)||!siteRegion(j.destination)||!siteRegion(j.location)||typeof j.text!=='string'||j.text.length>500||
    !Array.isArray(j.path)||!int(j.index,0,j.path.length)||!goodBag(j.cargo)||!goodBag(j.manifest)||!int(j.fuel)||!int(j.coin,1)||
    !int(j.dispatchedAt,0,s.day)||!int(j.deadline,j.dispatchedAt+2)||!['waiting','in-flight','delivered','held','collected'].includes(j.status))return false;

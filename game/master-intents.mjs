@@ -38,7 +38,7 @@ export function sequenceParts(text){
  if(parts.length===1||parts.some(x=>!x.trim()))return null;
  return parts.map(x=>x.trim());
 }
-const refFields=new Set(['case','witness','target','mentor','to','student','sponsor','institution','application','seat','offer','workshop','branch','charter','gate','contract','method','research','deposit','heir','estate','memory','household','gestation','former','child','caretaker','worker','job','compact','region','authorization','petition']);
+const refFields=new Set(['case','witness','target','mentor','to','student','sponsor','institution','application','seat','offer','workshop','branch','charter','gate','contract','method','research','deposit','heir','estate','memory','household','gestation','former','child','caretaker','worker','job','compact','region','authorization','petition','mandate','resident','ballot','officer']);
 const identityFields=new Set(['case','witness','id',...refFields,'leader','teacher','examiner','site','toSite','fromSite','name']);
 const idLike=s=>typeof s==='string'&&/^[\w.:-]{1,128}$/u.test(s);
 /** All referenced IDs must already appear in the actor's projected data.
@@ -59,7 +59,7 @@ export function visibleIdentifiers(view){
 }
 export function referencesVisible(action,view){
  const ids=visibleIdentifiers(view);
- return Object.entries(action).every(([k,v])=>!(refFields.has(k)||action.kind==='civic-petition'&&k==='site')||(typeof v==='string'&&ids.has(v)));
+ return Object.entries(action).every(([k,v])=>!(refFields.has(k)||['civic-petition','regional-budget','regional-return-budget','clan-request-license'].includes(action.kind)&&k==='site')||(typeof v==='string'&&ids.has(v)));
 }
 export function isDeprecatedAction(x){return ['send','join-sect','recruit','learn-method'].includes(x?.kind)||x?.kind==='study'&&Object.hasOwn(x,'mentor')}
 export function isLineageAction(x){return ['continue-lineage','retire-lineage'].includes(x?.kind)}
