@@ -8,7 +8,10 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {validateScenario,GREAT_CLANS_DEFAULT_NAMED,GREAT_CLANS_AFFILIATES,createScenario} from './scenario.mjs';
 import {clanSummary} from './engine/integral-clans.mjs';
-import {FEATURE_ORDER} from './engine/integral-feature-registry.mjs';
+// The default prepared scenario is a stable 15-feature contract. Adding an
+// opt-in feature to the global registry must not silently enable it here.
+const DEFAULT_SCENARIO_FEATURES=Object.freeze(['dynasty','livelihood','civic','wideLedger','creative','culturePractice','regional','npcAmbitions','mystery','clans','cast','geopolitics','clanSuccession','clanMission','civicMerit']);
+const DEFAULT_SCENARIO_MAP=Object.freeze(Object.fromEntries(DEFAULT_SCENARIO_FEATURES.map(k=>[k,1])));
 
 const runnable=process.platform!=='win32'&&Number(process.versions.node.split('.')[0])>=24;
 const clause={timeout:120000,skip:runnable?false:'Requires POSIX + Node 24 (not measured here)'};
@@ -46,7 +49,7 @@ test('actual prepared CLI creation, own reports, two decisions, cold resume and 
    const resumed=run(file,['--resume','--modo','dupla'],'descansar por 1 dia\nSIM\n:ator q\nver clã\ndescansar por 1 dia\nSIM\n:ator p\n:diario\n:sair\n');
    assert.ifError(resumed.error);assert.equal(resumed.status,0,resumed.stderr);assert.match(resumed.stdout,/Compromisso em curso/);assert.match(resumed.stdout,/Shen Wei/);assert.match(resumed.stdout,/DIA 1/);assert.match(resumed.stdout,/Dia 0→1 \| descanso/);
    const settled=row(),state=JSON.parse(settled.state);assert.equal(settled.revision,2);assert.equal(state.world.day,1);assert.equal(settled.digest,sha(settled.state));assert.equal(createCampaign({saveJSON:settled.state}).saveJSON(),settled.state);
-   for(const r of state.journal){assert.equal(r.actionSchema,13);assert.deepEqual(Object.keys(r.rulesetFeatures),FEATURE_ORDER);}
+   for(const r of state.journal){assert.equal(r.actionSchema,13);assert.deepEqual(Object.keys(r.rulesetFeatures),DEFAULT_SCENARIO_FEATURES);assert.deepEqual(r.rulesetFeatures,DEFAULT_SCENARIO_MAP);}
    const s=await openStore({path:file,resumeOnly:true});const p=s.view('p'),q=s.view('q');assert.equal(p.day,1);assert.equal(q.day,1);assert.equal(p.recentOutcomes[0].actor,'p');assert.equal(q.recentOutcomes[0].actor,'q');assert.equal(s.castSummary().length,2);s.close();
    const before=sha(fs.readFileSync(file));
    for(const bad of [flags,['--resume','--modo','dupla','--scenario',spec.scenario],['--resume']]){const r=run(file,bad);assert.ifError(r.error);assert.equal(r.status,1,r.stdout);assert.equal(sha(fs.readFileSync(file)),before);}
@@ -69,7 +72,7 @@ test('prepared Xuanhuan is mechanically distinct, actual scan and refusal persis
    assert.deepEqual([region.ecology.foodPermille,region.ecology.waterPermille,region.ecology.materialsPermille,region.ecology.essencePermille],[1010,1010,25,3]);
    const t=state.world.society.institutions[actor.faction];assert.equal(t.cultureProfile.genre,'xuanhuan');assert.equal(t.cultureProfile.id,'frontier-brotherhood');
    for(const slot of ['p','q']){const c=clanSummary(state.world,state.world.actors[slot].faction);assert.equal(c.territories.length,32);}
-   assert.deepEqual(state.journal.map(r=>r.action.kind),['scan-vein','rest']);assert.deepEqual(Object.keys(state.journal[0].rulesetFeatures),FEATURE_ORDER);
+   assert.deepEqual(state.journal.map(r=>r.action.kind),['scan-vein','rest']);for(const r of state.journal){assert.equal(r.actionSchema,13);assert.deepEqual(Object.keys(r.rulesetFeatures),DEFAULT_SCENARIO_FEATURES);assert.deepEqual(r.rulesetFeatures,DEFAULT_SCENARIO_MAP);}
    const observation=state.world.genreRecords.p.observations[0];assert.equal(observation.kind,'resonant-vein');assert.equal(observation.grade,1);assert.equal(observation.band,'amber');
    const s=await openStore({path:file,resumeOnly:true});const p=s.view('p');assert.deepEqual(p.genre.actions,['scan-vein','refine-crystal','build-lattice','attune-lattice']);assert.equal(p.genre.record.observations[0].grade,1);assert.equal(s.preview('p',{kind:'observe-cycle'}).ok,false);assert.equal(s.preview('p',{kind:'refine-crystal'}).ok,false);assert.equal(s.preview('p',{kind:'build-lattice'}).ok,false);s.close();
    const rejected=run(file,['--resume','--modo','dupla','--genre','xianxia']);assert.equal(rejected.status,1);assert.deepEqual(row(),saved);
