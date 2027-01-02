@@ -35,6 +35,8 @@ export function taskParticipants(s,x,p){
  case 'clan-request-license':add(p.official,'official');break;
  case 'clan-petition-gate':case 'clan-renew-license':add(p.official,'official');break;
  case 'clan-appoint-officer':add(p.officer,'local-appointee');break;
+ case 'civic-request-endorsement':add(p.resident,'constituency');break;
+ case 'civic-answer-endorsement':add(p.applicant,'applicant','presence-check');break;
  case 'civic-petition':add(p.official,'official');break;
  case 'civic-grant':add(s.civic?.petitions[x.petition]?.official,'official','presence-check');break;
  case 'offer-compact':add(s.society.institutions[p.to]?.leader,'representative','presence-check');break;

@@ -110,7 +110,10 @@ export function outcome(o,view=null){
  else if(r.type==='compact-ratified'||r.type==='compact-declined')desc=`Pacto ${r.compact} ${r.type==='compact-ratified'?'ratificado':'recusado'}. Motivo registrado: ${r.reason}.`;
  else if(r.type==='compact-withdrawn')desc=`Pacto ${r.compact} encerrado por renúncia.`;
  else if(r.type==='civic-service-delivered'||r.type==='civic-commission-delivered')desc=`Serviço material entregue no sítio ${r.site}: ${r.amount} de ${resourceNames[r.resource]??r.resource}.`;
- else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.`;
+ else if(r.type==='civic-endorsement-requested')desc=`Pedido ${r.endorsement} a ${r.resident} (${r.role==='public-adviser'?'conselheiro público que não adjudica':'morador independente'}). Aguarda manifestação, não é mandato.`;
+ else if(r.type==='civic-endorsement-support'||r.type==='civic-endorsement-oppose')desc=`Endosso ${r.endorsement}: ${r.type.endsWith('support')?'apoio':'oposição'} independente registrado; decisão do conselho ainda necessária.`;
+ else if(r.type==='civic-round-declined')desc=`Rodada ${r.round} recusada: nenhuma autoridade concedida.`;
+ else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.${r.round?' Rodada '+r.round+' recebe candidaturas até dia '+r.closesAt+'; não há garantia ao primeiro requerente.':''}`;
  else if(r.type==='civic-grant-issued')desc=`Auxílio ${r.petition}: ${r.amount} de ${resourceNames[r.resource]??r.resource} retirados da tesouraria; transporte e entrega local ainda necessários.`;
  else if(r.type==='civic-mandate-granted'||r.type==='civic-mandate-revoked'||r.type==='civic-mandate-declined')desc=`Mandato ${r.petition}: ${r.type==='civic-mandate-granted'?'concedido até dia '+r.endsAt:r.type==='civic-mandate-revoked'?'revogado':'recusado'}.`;
  else if(r.type==='clan-mission-issued')desc=`Missão ${r.mission}: provisões reais ${resourceLine(r.provided)}; gasto da tesouraria no mercado ${r.expense} moedas; prazo dia ${r.expiresAt}. Não é saque de dinheiro pessoal nem missão já cumprida.`;
@@ -135,6 +138,8 @@ export function describeAction(x,view=null){
   case 'clan-offer-successor':return 'Oferecer designação sucessória a '+person(x.target)+' (consentimento independente; nenhum título muda)';
   case 'clan-answer-successor':return (x.accept?'Aceitar':'Recusar')+' a própria designação '+x.offer+' (não equivale a assumir o clã)';
   case 'clan-testify-death':return 'Testemunhar pessoalmente na sede de '+x.clan+' a morte observada de '+person(x.leader);
+  case 'civic-request-endorsement':return `Pedir apreciação independente de ${x.resident} sobre serviços reais no sítio ${x.site}; testemunho não é mandato`;
+  case 'civic-answer-endorsement':return `Manifestar ${x.answer==='support'?'apoio':'oposição'} ao pedido ${x.endorsement}`;
   case 'civic-service':return `Prestar serviço cívico com ${x.amount} de ${resourceNames[x.resource]??x.resource}`;
   case 'civic-petition':return `Pedir mandato no sítio ${x.site} por ${x.term} dias (depende de consentimento do conselho)`;
   case 'civic-grant':return `Solicitar auxílio de ${x.amount} de ${resourceNames[x.resource]??x.resource} no mandato ${x.petition}`;
@@ -207,8 +212,9 @@ function observationText(r){
    }
  }
 
+ if(f.civic?.merit){const m=f.civic.merit;lines.push('Mérito cívico local; não equivale a soberania.');for(const r of m.rounds??[])lines.push(`Rodada ${r.id} no sítio ${r.site}: candidaturas até dia ${r.closesAt}; ${r.accepting?r.remaining+' vaga(s)':'aguarda decisão competente'}.`);for(const e of m.endorsements??[])lines.push(`Endosso ${e.id}: ${e.role==='public-adviser'?'conselheiro público não adjudicador':'morador independente'} ${e.resident}; ${({offered:'aguarda resposta',support:'apoio',oppose:'oposição',expired:'expirado'})[e.status]??e.status} (não é voto da população inteira).`);}
  const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession','clanMission']);
- const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)));
+ const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)).map(([k,v])=>k==='civic'&&v?.merit?[k,{services:v.services,petitions:v.petitions}]:[k,v]));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');
 }
