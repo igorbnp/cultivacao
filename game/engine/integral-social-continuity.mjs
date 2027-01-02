@@ -1,3 +1,4 @@
+import {scopedFamilyDeath,familyDeathKnown,careHomeEligible,registerFamilyDeath,refreshFamilyDeaths,projectHouseholdStatus,projectFamilyDeathNotices,validateFamilyDeaths} from './integral-family-bereavement.mjs';
 import {addCounter,addResource} from './integral-wide-ledger.mjs';
 import {ambitionConsent} from './integral-npc-ambition-state.mjs';
 import {isControlledActor} from './integral-controller-slots.mjs';
@@ -38,6 +39,7 @@ export function initializeSocialContinuity(s){
 }
 const next=(c,prefix)=>prefix+'-'+(++c.sequence);
 function knownHousehold(s,aid){return Object.values(continuity(s)?.households??{}).find(h=>h.status==='active'&&h.partners.includes(aid));}
+function careHousehold(s,aid){return knownHousehold(s,aid)??Object.values(continuity(s)?.households??{}).find(h=>careHomeEligible(s,h)&&h.partners.includes(aid));}
 function relationshipEvidence(s,a,b,delta,cause){
  for(const [from,to] of [[a,b],[b,a]]){const k=from.id+':'+to.id,n=s.society.relations[k]??0;s.society.relations[k]=Math.max(-100,Math.min(100,n+delta));const m=s.society.relationshipMemory[k]??=[];m.push({day:s.day,cause,delta:s.society.relations[k]-n});if(m.length>20)m.shift();}
 }
@@ -155,10 +157,10 @@ export function prepareSocialContinuity(s,aid,x){
  switch(x.kind){
  case 'propose-household':return planEligible(s,a,b)&&!pendingOffer(c,'household',aid,b.id)?prep({target:b.id}):fail('Parceria exige dois adultos, confiança construída, presença, conhecimento e autonomia.');
  case 'respond-household':return o?.type==='household'&&o.to===aid&&o.status==='pending'&&local(s,a,alive(s,o.from))&&(!x.accept||planEligible(s,a,alive(s,o.from)))?prep():fail('Proposta não disponível ou presença mudou.');
- case 'household-contribute':return h?.site===a.site&&int(a.inventory[x.resource],x.amount)&&int(h.stock[x.resource],0,Number.MAX_SAFE_INTEGER-x.amount)?prep({household:h.id}):fail('Contribuição exige lar presente, bens e espaço.');
+ case 'household-contribute':{const h=careHousehold(s,aid);return h?.site===a.site&&int(a.inventory[x.resource],x.amount)&&int(h.stock[x.resource],0,Number.MAX_SAFE_INTEGER-x.amount)?prep({household:h.id}):fail('Contribuição exige lar presente, bens e espaço.');}
  case 'household-withdraw':return h?.site===a.site&&int(h.stock[x.resource],x.amount)&&int(a.inventory[x.resource],0,Number.MAX_SAFE_INTEGER-x.amount)&&x.amount<=(h.contributions[aid]?.[x.resource]??0)?prep({household:h.id}):fail('Retirada limitada à própria contribuição ainda atribuída.');
  case 'recover-household-share':{const former=c?.households[x.household];return former&&['separated','bereaved'].includes(former.status)&&former.site===a.site&&former.partners.includes(aid)&&int(former.stock[x.resource],x.amount)&&int(a.inventory[x.resource],0,Number.MAX_SAFE_INTEGER-x.amount)&&x.amount<=former.contributions[aid][x.resource]?prep({household:former.id}):fail('Retirada exige lar anterior presente e contribuição própria.');}
- case 'inherit-household-share':{const home=c?.households[x.household],e=c?.estates[x.former];return age(s,a)>=18&&home?.site===a.site&&e?.heir===aid&&home.partners.includes(x.former)&&R.some(k=>home.contributions[x.former][k]>0)&&R.every(k=>int(a.inventory[k],0,Number.MAX_SAFE_INTEGER-home.contributions[x.former][k]))?prep():fail('Herança da contribuição exige espólio, título e presença no lar.');}
+ case 'inherit-household-share':{const home=c?.households[x.household],e=c?.estates[x.former];return age(s,a)>=18&&home?.site===a.site&&e?.heir===aid&&familyDeathKnown(s,aid,x.former)&&home.partners.includes(x.former)&&R.some(k=>home.contributions[x.former][k]>0)&&R.every(k=>int(a.inventory[k],0,Number.MAX_SAFE_INTEGER-home.contributions[x.former][k]))?prep():fail('Herança da contribuição exige espólio, título e presença no lar.');}
  case 'leave-household':return h&&h.site===a.site?prep({household:h.id}):fail('Lar indisponível.');
  case 'plan-descendant':return descendantEligible(s,a,b)&&!pendingOffer(c,'descendant',aid,b.id)?prep({household:h.id}):fail('Descendência exige dupla presente, reserva real e plano livre.');
  case 'respond-descendant':return o?.type==='descendant'&&o.to===aid&&o.status==='pending'&&local(s,a,alive(s,o.from))&&(!x.accept||descendantEligible(s,a,alive(s,o.from)))?prep():fail('Plano não disponível ou condições mudaram.');
@@ -227,7 +229,7 @@ export function completeSocialContinuity(s,aid,x,ctx){
  case 'propose-guardian':{const o=offer(s,a,b,'guardian',{child:x.child});return done('social-proposed',{offer:o.id,target:o.to,npcDecisionPending:npc(s,b)});}
  case 'respond-household':case 'respond-descendant':case 'respond-guardian':return resolve(s,c.offers[x.offer],x.accept);
  case 'household-contribute':{
-  if(!move(a.inventory,h.stock,x.resource,x.amount))throw Error('Contribution changed');
+  const h=careHousehold(s,aid);  if(!move(a.inventory,h.stock,x.resource,x.amount))throw Error('Contribution changed');
   h.contributions[aid][x.resource]+=x.amount;
   privateEvent(s,'household-contribution',h.members,{household:h.id,actor:aid,resource:x.resource,amount:x.amount,site:h.site});
   return done('household-contribution',{household:h.id,resource:x.resource,amount:x.amount});
@@ -288,7 +290,7 @@ export function prepareSocialNeeds(s){
 }
 function birth(s,g){
  const c=continuity(s),h=c.households[g.household],parents=g.parents.map(k=>s.actors[k]),site=s.locality.sites[g.site];
- if(!site||parents.some(a=>!a?.alive)||parents[0].site!==g.site||parents[0].travel||site.population>=site.initialPopulation*2||h.status!=='active'){cancelGestation(s,g,'parent or household no longer available');return;}
+ if(!site||site.population>=site.initialPopulation*2||(scopedFamilyDeath(s)?!presentParents(s,g).length||!['active','bereaved'].includes(h.status):parents.some(a=>!a?.alive)||parents[0].site!==g.site||parents[0].travel||h.status!=='active')){cancelGestation(s,g,'parent or household no longer available');return;}
  const key=next(c,'child'),a={id:key,name:g.name,region:site.region,site:site.id,alive:true,bornAt:s.day,hp:100,maxHp:100,energy:100,maxEnergy:100,rank:0,xp:0,skills:{cultivation:1,craft:1,medicine:1,negotiation:1,combat:1,hauling:1,masonry:1,study:1,farming:1},inventory:bag(),traits:{profession:'child',home:site.region,homeSite:site.id,family:[...g.parents],parents:[...g.parents],guardians:[...g.parents],continuityBorn:true,continuityCare:false,shareRations:false,familySupport:false,autoProvision:false,countedPopulation:true,cohort:'child',foodMissed:0,waterMissed:0},knowledge:[],goals:['Crescer e aprender'],faction:null,travel:null};
  for(const k of ['food','water'])if(g.escrow[k]){addResource(s,'consumed',k,g.escrow[k]);g.carePaid+=g.escrow[k];g.escrow[k]=0;for(const aid of h.partners)g.attribution[aid][k]=0;}
  s.actors[key]=a;site.cohorts.child++;site.population++;addCounter(s,'births');
@@ -299,10 +301,10 @@ function birth(s,g){
  memory(s,present,'fact',{kind:'birth',child:key,people:[...g.parents],site:g.site,day:s.day});
 }
 export function tickSocialContinuity(s){
- const c=continuity(s);if(!c||c.lastTick>=s.day)return; c.lastTick=s.day;
+ const c=continuity(s);if(!c||c.lastTick>=s.day)return; c.lastTick=s.day;refreshFamilyDeaths(s,emit);
  // An NPC who accepted care contributes one surplus ration only when needs
  // exist and retains a reserve. The player can see the resulting balances.
- for(const h of Object.values(c.households))if(h.status==='active'&&h.members.some(k=>{const a=alive(s,k);return a?.traits.continuityBorn&&age(s,a)<16;}))for(const k of h.partners){
+ for(const h of Object.values(c.households))if(careHomeEligible(s,h)&&h.members.some(k=>{const a=alive(s,k);return a?.traits.continuityBorn&&age(s,a)<16;}))for(const k of h.partners){
   const a=alive(s,k);if(!a||!npc(s,a)||a.travel||a.site!==h.site||a.traits.continuityCare!==true)continue;
   for(const r of ['food','water'])if(h.stock[r]<7&&a.inventory[r]>2&&move(a.inventory,h.stock,r,1))h.contributions[k][r]++;
  }
@@ -314,7 +316,7 @@ export function tickSocialContinuity(s){
  }
  for(const g of Object.values(c.gestations)){
   if(g.status==='pending'){
-   if(g.parents.some(k=>!alive(s,k))){cancelGestation(s,g,'parent died');continue;}
+   if(scopedFamilyDeath(s)?g.parents.every(k=>!alive(s,k)):g.parents.some(k=>!alive(s,k))){cancelGestation(s,g,scopedFamilyDeath(s)?'no surviving parent':'parent died');continue;}
    if(g.dueDay===s.day)birth(s,g);
   }else{
    // A parent receives news only on physical return to this household; not
@@ -333,30 +335,30 @@ export function settleContinuityEstate(s,a,e){
  const c=continuity(s);if(!c||a.alive||e.settled)return false;
  const current=c.estates[a.id];if(current)return true;
  if(!int(a.traits?.continuityDeathDay,c.activatedAt,s.day))return false;
- const house=knownHousehold(s,a.id);if(house){house.status='bereaved';house.departed=a.id;house.separatedAt=s.day;}const kin=dedup([...(a.traits.family??[]),...(house?.partners??[])]).filter(k=>k!==a.id&&alive(s,k));
+ const house=knownHousehold(s,a.id);if(house&&!scopedFamilyDeath(s)){house.status='bereaved';house.departed=a.id;house.separatedAt=s.day;}const kin=dedup([...(a.traits.family??[]),...(house?.partners??[])]).filter(k=>k!==a.id&&alive(s,k));
  const descendants=kin.filter(k=>s.actors[k].traits?.parents?.includes(a.id));
  const nominated=c.wills[a.id]?.heir;
  const heirSource=alive(s,nominated)?'will':descendants.length?'lineage':kin.length?'kin':'none',candidates=heirSource==='will'?[nominated]:sorted(heirSource==='lineage'?descendants:kin),heir=candidates[0]??null;
  c.estates[a.id]={id:a.id,owner:a.id,site:a.traits.continuityDeathTravel?null:a.site,transit:a.traits.continuityDeathTravel??null,heir,heirSource,candidates,createdAt:a.traits.continuityDeathDay,status:'held'};
- return true;
+ registerFamilyDeath(s,house,a.id,emit);return true;
 }
 export function continuityStocks(s){const c=continuity(s);return c?[...Object.values(c.households).map(h=>h.stock),...Object.values(c.gestations).map(g=>g.escrow)]:[];}
 export function projectSocialContinuity(s,aid){
  const c=continuity(s),a=s.actors[aid];if(!c||!a)return null;
  const homes=Object.values(c.households).filter(h=>h.members.includes(aid));const visibleMember=k=>!s.actors[k]?.traits.continuityBorn||visibleKin(s,aid).includes(k)||k===aid;
- const households=homes.map(h=>h.site===a.site&&!a.travel?{...h,members:h.members.filter(visibleMember)}:{id:h.id,partners:h.partners,members:h.members.filter(visibleMember),site:h.site,formedAt:h.formedAt,notice:'Local household stock must be inspected in person.'});
+ const households=homes.map(h=>h.site===a.site&&!a.travel?{...projectHouseholdStatus(s,aid,h),members:h.members.filter(visibleMember)}:{id:h.id,partners:h.partners,members:h.members.filter(visibleMember),site:h.site,formedAt:h.formedAt,notice:'Local household stock must be inspected in person.'});
  const gestations=Object.values(c.gestations).filter(g=>g.parents.includes(aid)).map(g=>{
   const ownNotice=g.knownOutcome[aid],plan={id:g.id,household:g.household,parents:g.parents,site:g.site,name:g.name,startedAt:g.startedAt,dueDay:g.dueDay,offer:g.offer};
   if(g.status==='pending'||!ownNotice)return {...plan,status:s.day<g.dueDay?'pending':'awaiting-news',...(g.status==='pending'&&g.site===a.site&&!a.travel?{escrow:g.escrow}:{}),notice:'Estado posterior deve ser conhecido localmente.'};
   return {...plan,status:g.status,...(g.status==='born'?{child:g.child}:{}),resolvedAt:g.resolvedAt,learnedAt:ownNotice.day,source:ownNotice.source};
  });
- const estateShares=Object.values(c.households).filter(h=>h.site===a.site&&!a.travel).flatMap(h=>h.partners.filter(k=>c.estates[k]?.heir===aid&&R.some(r=>h.contributions[k][r]>0)).map(former=>({household:h.id,former,goods:structuredClone(h.contributions[former])})));
+ const estateShares=Object.values(c.households).filter(h=>h.site===a.site&&!a.travel).flatMap(h=>h.partners.filter(k=>c.estates[k]?.heir===aid&&familyDeathKnown(s,aid,k)&&R.some(r=>h.contributions[k][r]>0)).map(former=>({household:h.id,former,goods:structuredClone(h.contributions[former])})));
  const estates=Object.values(c.estates).filter(e=>e.heir===aid&&e.site===a.site&&!a.travel).map(e=>({...e,stock:structuredClone(s.actors[e.owner].inventory)}));
- return structuredClone({households,offers:Object.values(c.offers).filter(o=>o.from===aid||o.to===aid),gestations,will:c.wills[aid]??null,estates,estateShares,care:a.traits.continuityCare===true,memory:Object.values(c.memory).filter(m=>m.witnesses.includes(aid)).slice(-30).map(({witnesses,...m})=>({...m,verification:m.form==='fact'?'witnessed':'attributed-unverified'}))});
+ return structuredClone({households,...(scopedFamilyDeath(s)?{deathNotices:projectFamilyDeathNotices(s,aid)}:{}),offers:Object.values(c.offers).filter(o=>o.from===aid||o.to===aid),gestations,will:c.wills[aid]??null,estates,estateShares,care:a.traits.continuityCare===true,memory:Object.values(c.memory).filter(m=>m.witnesses.includes(aid)).slice(-30).map(({witnesses,...m})=>({...m,verification:m.form==='fact'?'witnessed':'attributed-unverified'}))});
 }
 export function validateSocialContinuity(s){
  try{
-  const c=continuity(s);if(!c)return true;
+  const c=continuity(s);if(!c)return true;if(!validateFamilyDeaths(s))return false;
   if(c.version!==1||!int(c.activatedAt,0,s.day)||!int(c.lastTick,c.activatedAt,s.day)||!int(c.sequence)||!['offers','households','gestations','wills','estates','memory','lastConversations','conversationCredit','dailyRelief','reliefMetrics'].every(k=>rec(c[k])))return false;
   if(!int(c.reliefMetrics.institution)||!int(c.reliefMetrics.communal))return false;
   for(const [k,d]of Object.entries(c.dailyRelief))if(!s.locality.sites[k]||!int(d.day,c.activatedAt,s.day)||!int(d.food,0,10)||!int(d.water,0,10))return false;

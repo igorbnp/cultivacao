@@ -3,7 +3,7 @@
  * keys append in this reserved order, never alphabetically reserialize old maps.
  * Reserved names are NOT enabled until a descriptor and compatibility rule exist.
  */
-export const FEATURE_ORDER=Object.freeze(['dynasty','livelihood','civic','wideLedger','creative','culturePractice','regional','npcAmbitions','mystery','clans','cast','geopolitics']);
+export const FEATURE_ORDER=Object.freeze(['dynasty','livelihood','civic','wideLedger','creative','culturePractice','regional','npcAmbitions','mystery','clans','cast','geopolitics','clanSuccession']);
 const extensionLegacy=Object.freeze({wideLedger:10,creative:12});
 const published=Object.freeze([['dynasty','livelihood'],['civic'],['dynasty','livelihood','civic']].map(Object.freeze));
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);

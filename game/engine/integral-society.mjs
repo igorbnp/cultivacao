@@ -1,5 +1,6 @@
 import {geoDecisionPeople} from './integral-geopolitics.mjs';
 import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
+import {handleMacroSuccession,macroVacant} from './integral-clan-succession.mjs';
 import {clanDecisionPeople} from './integral-clans.mjs';
 import {regionalDecisionPeople} from './integral-regional.mjs';
 import {addResource} from './integral-wide-ledger.mjs';
@@ -302,7 +303,8 @@ export function completeSociety(s,aid,x,context){
  }
  return fail('Unsupported completion');
 }
-function succession(s,t){
+function succession(s,t,protectedNPCs=[]){
+ if(handleMacroSuccession(s,t,protectedNPCs))return;
  const old=t.leader;if(alive(s,old))return;
  if(s.actors[old]?.faction===t.id){s.actors[old].formerFaction=t.id;s.actors[old].faction=null;}
  t.members=t.members.filter(k=>alive(s,k));const candidates=t.members.map(k=>s.actors[k]).sort((a,b)=>b.rank-a.rank||skillLevel(b,'negotiation')-skillLevel(a,'negotiation')||a.id.localeCompare(b.id));
@@ -479,9 +481,9 @@ function settleNPCpurchase(s,aid,x){const a=alive(s,aid),q=a&&quotePurchase(s,a,
 export function tickSociety(s,days=1,{deferLocality=false,protectedNPCs=[],futureNPCs}={}){
  if(!s.society?.initialized)initSociety(s);if(s.society.lastTick>=s.day)return s;
  s.society.lastTick=s.day;estates(s);let macroChanged=false,pendingCustody=null;for(const c of Object.values(s.society.cargo))if(transitCustody(s,c))macroChanged=true;
- for(const t of Object.values(s.society.institutions)){if(t.status!=='active')continue;succession(s,t);if(t.status!=='active')continue;
+ for(const t of Object.values(s.society.institutions)){if(t.status!=='active')continue;succession(s,t,protectedNPCs);if(t.status!=='active')continue;
   for(const k of t.members){const a=s.actors[k];if(a&&!a.alive&&a.faction===t.id){a.formerFaction=t.id;a.faction=null;}}
-  t.members=t.members.filter(k=>alive(s,k));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
+  t.members=t.members.filter(k=>alive(s,k)||k===t.leader&&macroVacant(s,t));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
   if(s.day-t.lastMaintenance>=30){if(t.kind==='polity'&&!pendingCustody)pendingCustody=new Set(Object.values(s.society.cargo).map(c=>cargoKey(c.institution,c.from,c.to,c.resource)));monthly(s,t,pendingCustody);if(t.kind==='polity')macroChanged=true;}}
  for(const m of Object.values(s.society.messages))processMail(s,m);const occupied=advanceContracts(s);if(s.regional){for(const id of [...clanDecisionPeople(s),...regionalDecisionPeople(s),...geoDecisionPeople(s)])occupied.add(id);if(s.clans)for(const a of Object.values(s.actors))if(a.traits.clanDutyDay===s.day)occupied.add(a.id);}for(const id of protectedNPCs)occupied.add(id);if(npcAmbitionsEnabled(s)){for(const id of admissionOccupiedPeople(s,s.day))occupied.add(id);for(const p of Object.values(s.civic?.petitions??{})){const o=s.actors[p.official],a=s.actors[p.applicant];if(p.status==='offered'&&o?.alive&&a?.alive&&!o.travel&&!a.travel&&o.site===a.site&&!npcAmbitionBusy(s,o.id))occupied.add(o.id);}npcChoices(s,tickNPCambitions(s,occupied,{prepare:prepareSociety,complete:completeSociety,purchase:settleNPCpurchase},futureNPCs));}else npcChoices(s,occupied);if(macroChanged&&!deferLocality)reconcileLocality(s);
  s.society.metrics.named=Object.keys(s.actors).length;return s;

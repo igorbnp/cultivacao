@@ -26,6 +26,7 @@ export function scene(v,{compact=false}={}){
   }
   const houseDuty=(v.society?.opportunities?.sectDuties??[]).find(d=>d.member&&d.culturalPractice);if(houseDuty)lines.push(row('Prática da casa: '+houseDuty.culturalPractice.reason+' Currículo: '+houseDuty.culturalPractice.skill+'. Use "ver deveres".'));
   const recovery=v.society?.opportunities?.sectRecovery;if(recovery?.entitlement)lines.push(row('Recuperação da casa: '+recovery.entitlement.remaining+' dia(s) adquiridos; atualmente '+recovery.maxDays+' disponível(is). '+(recovery.eligible?'Digite "pedir recuperação por N dias".':recovery.reason??'')));
+  if(v.clanSuccession?.length)lines.push('Sucessão institucional: use "ver sucessão do clã". Designação não transfere título; a herança pessoal é separada.');
   if(compact)return lines.join('\n')+geoSceneHint(v)+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
   const near=(v.society?.localPeople??w.actors??[]).map(n=>`  ${n.name} [${n.id}] — ${jobName(n.role??n.profession)}; vínculo ${n.relation??'desconhecido'}`);
@@ -112,6 +113,9 @@ export function outcome(o,view=null){
  else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.`;
  else if(r.type==='civic-grant-issued')desc=`Auxílio ${r.petition}: ${r.amount} de ${resourceNames[r.resource]??r.resource} retirados da tesouraria; transporte e entrega local ainda necessários.`;
  else if(r.type==='civic-mandate-granted'||r.type==='civic-mandate-revoked'||r.type==='civic-mandate-declined')desc=`Mandato ${r.petition}: ${r.type==='civic-mandate-granted'?'concedido até dia '+r.endsAt:r.type==='civic-mandate-revoked'?'revogado':'recusado'}.`;
+ else if(r.type==='clan-successor-offered')desc='Designação '+r.offer+' oferecida a '+(view?knownName(view,r.candidate):r.candidate)+'. Aguarda consentimento até dia '+r.expiresAt+'; nenhum título mudou.';
+ else if(r.type==='clan-successor-designation')desc=(r.accepted?'Designação aceita':'Designação recusada')+'; nenhum título, posses ou autoridade transferidos.';
+ else if(r.type==='clan-death-testified')desc='Testemunho local registrado. A sede conhece a morte e o prazo de luto começa; ainda não houve reconhecimento de sucessor.';
  else if(r.type==='clan-interrupted')desc='Administração interrompida: '+r.reason;
  else if(r.type?.startsWith('clan-'))desc=stringify(r);
  else if(r.type==='regional-interrupted')desc='Coordenação interrompida: '+r.reason;
@@ -124,6 +128,9 @@ export function describeAction(x,view=null){
  const person=id=>knownName(view,id),political=geoActionLabel(x,person);
  if(political!==null)return political;
  switch(x.kind){
+  case 'clan-offer-successor':return 'Oferecer designação sucessória a '+person(x.target)+' (consentimento independente; nenhum título muda)';
+  case 'clan-answer-successor':return (x.accept?'Aceitar':'Recusar')+' a própria designação '+x.offer+' (não equivale a assumir o clã)';
+  case 'clan-testify-death':return 'Testemunhar pessoalmente na sede de '+x.clan+' a morte observada de '+person(x.leader);
   case 'civic-service':return `Prestar serviço cívico com ${x.amount} de ${resourceNames[x.resource]??x.resource}`;
   case 'civic-petition':return `Pedir mandato no sítio ${x.site} por ${x.term} dias (depende de consentimento do conselho)`;
   case 'civic-grant':return `Solicitar auxílio de ${x.amount} de ${resourceNames[x.resource]??x.resource} no mandato ${x.petition}`;
@@ -185,7 +192,17 @@ function observationText(r){
  }
  if(Object.hasOwn(f,'progression.contests'))lines.push(rivalryObservation(f['progression.contests']));
  if(Object.hasOwn(f,'geopolitics'))lines.push(geoObservation(f.geopolitics,f['world.site']));
- const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests']);
+ if(Object.hasOwn(f,'clanSuccession')){
+   const known=f.clanSuccession??[];if(!known.length)lines.push('Nenhum conhecimento sucessório institucional disponível nesta visão.');
+   for(const c of known){
+     lines.push('Sucessão de '+c.clan+' na sede '+c.headquarters+'. '+c.notice);
+     if(c.leaderPresence!==null)lines.push('Presença local do líder: '+({'present':'presente','not-present':'não presente','vacancy-known':'vacância conhecida'}[c.leaderPresence]??c.leaderPresence)+'.');
+     for(const n of c.nominations??[])lines.push('Designação '+n.id+': '+n.candidate+' — '+({'offered':'oferecida, aguarda resposta','accepted':'consentida, não é título','declined':'recusada','expired':'expirada'}[n.status]??n.status)+'.');
+     for(const v of c.vacancies??[]){lines.push('Morte conhecida/observada de '+v.leader+' no dia '+v.deathDay+(v.knownAt===null?'; conhecimento ainda não confirmado na sede.':'; notícia registrada na sede no dia '+v.knownAt+'.'));if(v.successor!==null)lines.push('Sucessor reconhecido pelo conselho: '+v.successor+', no dia '+v.recognizedAt+'.');else if(v.reviewAfter!==null)lines.push('Revisão local após o luto: dia '+v.reviewAfter+'; sem título novo.');for(const m of v.councils??[])lines.push('Conselho '+m.date+': '+m.status+'.');}
+   }
+ }
+
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession']);
  const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');
@@ -227,6 +244,10 @@ export const help=`COMANDOS E INTENÇÕES
 :sair         fechar; decisões aceitas permanecem gravadas
 
 Você pode agir por texto, por exemplo:
+  ver sucessão do clã
+  designar [membro conhecido presente] como sucessor do clã
+  aceitar / recusar designação sucessória [ID próprio]
+  testemunhar morte de [líder observado] no clã [ID próprio]
   Quero conversar com meu pai para aprender cerâmica
   Quero conversar com Lin Bo sobre aprender o ofício e depois trabalhar como artesão por três dias
   aprender com Lin Bo por 7 dias

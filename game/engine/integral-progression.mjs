@@ -1,3 +1,4 @@
+import {macroSuccessionEnabled} from './integral-clan-succession.mjs';
 import {addResource,canAddResource} from './integral-wide-ledger.mjs';
 import {isControlledActor,wasControlledActor} from './integral-controller-slots.mjs';
 /** Integral progression: original fantasy social authority, physical routes,
@@ -63,7 +64,7 @@ export function prepareProgression(s,aid,x){
   return age(s,a)>=12&&m&&m.rank>=1&&rank(m,k)>rank(a,k)&&rel(s,m.id,a.id)>=5&&a.inventory.coin>=cost&&!Object.values(z.methods).some(v=>v.owner===aid&&v.discipline===x.discipline&&v.name===x.name.trim())?prep(14,{coin:cost},{mentor:m.id}):fail('Método requer mentor local experiente, confiança, pagamento e tempo.');}
  case 'practice-method':{const m=z.methods[x.method],cost=Math.max(1,Math.ceil(x.days/14)*(a.rank+1)-(m?.effect?.kind==='economy'?Math.floor(x.days/28):0));
   return m?.owner===aid&&a.rank<8&&a.energy>=20&&a.inventory.essence>=cost&&x.days<=90*3**a.rank-(a.cultivation?.[m.discipline]?.days??0)?prep(x.days,{essence:cost}):fail('Método, essência, energia ou limite de estágio insuficiente.');}
- case 'nominate-successor':{const b=local(s,a,x.target);return t&&b?.faction===t.id&&t.members.includes(b.id)&&b.rank>=1&&rel(s,b.id,a.id)>=15&&!isControlledActor(s,b.id)?prep(7):fail('Sucessão voluntária exige discípulo qualificado, vínculo e presença.');}
+ case 'nominate-successor':{const b=local(s,a,x.target);if(macroSuccessionEnabled(s,t))return fail('Liderança de clã exige designação e consentimento; não transfira pelo comando legado.');return t&&b?.faction===t.id&&t.members.includes(b.id)&&b.rank>=1&&rel(s,b.id,a.id)>=15&&!isControlledActor(s,b.id)?prep(7):fail('Sucessão voluntária exige discípulo qualificado, vínculo e presença.');}
  case 'establish-branch':{const b=local(s,a,x.caretaker),cost={materials:12,coin:16,food:8,water:8};
   return t&&b?.faction===t.id&&rel(s,b.id,a.id)>=15&&age(s,a)>=18&&can(a.inventory,cost)&&int(site.stock.coin,0,site.capacity.coin-cost.coin)&&!Object.values(z.branches).some(v=>v.sect===t.id&&v.site===where(s,a)&&v.status==='active')?prep(30,cost):fail('Filial requer líder, associado disposto, local e recursos transportados.');}
  case 'branch-service':{const b=z.branches[x.branch];
