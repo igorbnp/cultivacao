@@ -22,7 +22,7 @@ function pendingNPCObligation(s,aid,pending){
  if(Object.values(s.admissions?.applications??{}).some(c=>['scheduled','in-progress'].includes(c.status)&&[c.actor,c.examiner].includes(aid))||Object.values(s.admissions?.studies??{}).some(c=>c.status==='active'&&[c.actor,c.teacher].includes(aid))||Object.values(s.admissions?.demonstrations??{}).some(c=>c.status==='active'&&[c.actor,c.mentor].includes(aid)))return true;
  return Object.values(pending??{}).some(wrapper=>{
   if(!wrapper)return false;const t=wrapper.action.kind==='routine'?wrapper.current:wrapper,p=t?.prepared,x=t?.action;
-  return t?.actor===aid||[p?.mentor,p?.teacher,p?.sectDuty?.mentor,x?.target,x?.worker,x?.mentor].includes(aid);
+  return t?.actor===aid||x?.kind==='sect-recovery'&&p?.leader===aid||[p?.mentor,p?.teacher,p?.sectDuty?.mentor,x?.target,x?.worker,x?.mentor].includes(aid);
  });
 }
 export function eligibleSuccessor(s,slot,target,pending={}){
