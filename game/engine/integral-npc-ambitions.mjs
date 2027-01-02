@@ -1,3 +1,4 @@
+import {sealTerminalNPCTask} from './integral-snapshot-memory.mjs';
 import {careHomeEligible} from './integral-family-bereavement.mjs';
 import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
 import {scheduledAdmissionIndex,overlapsSchedule} from './integral-occupations.mjs';
@@ -118,7 +119,7 @@ function choose(s,a,p,blocked,api,index){
  }
  return c;
 }
-function interrupt(z,p,t,s,reason){t.status='interrupted';t.endedAt=s.day;t.result={type:'interrupted',reason};p.active=null;p.lastOutcome={task:t.id,kind:t.action.kind,day:s.day,status:t.status};p.nextReview=s.day+14;z.metrics.interrupted++;}
+function interrupt(z,p,t,s,reason){t.status='interrupted';t.endedAt=s.day;t.result={type:'interrupted',reason};p.active=null;p.lastOutcome={task:t.id,kind:t.action.kind,day:s.day,status:t.status};p.nextReview=s.day+14;z.metrics.interrupted++;sealTerminalNPCTask(t);}
 function complete(s,z,p,t,blocked,api){
  const a=s.actors[t.actor],x=t.action;
  if(!a?.alive||isControlledActor(s,a.id)){interrupt(z,p,t,s,'person unavailable');return;}
@@ -138,7 +139,7 @@ function complete(s,z,p,t,blocked,api){
   case 'aid':{const b=s.actors[t.target],k=x.resource,n=x.amount;if(!ready(s,b)||!sameSite(s,a,b)||blocked.has(b.id)||b.traits.hostile||relation(s,b.id,a.id)<-5||a.inventory[k]<n+8||b.inventory[k]>=3){interrupt(z,p,t,s,'need, consent or surplus changed');return;}a.inventory[k]-=n;b.inventory[k]+=n;if(!observePersonalAid(s,a,b,k,n,t.id))throw Error('NPC aid witness mismatch');p.lastAid[b.id]=s.day;result={ok:true,result:{type:'personal-aid',target:b.id,resource:k,amount:n}};break;}
  }
  if(!result?.ok||['interrupted','society-interrupted'].includes(result.result?.type)){interrupt(z,p,t,s,result?.reason??result?.result?.reason??'preflight changed');return;}
- t.status='completed';t.endedAt=s.day;t.result=structuredClone(result.result);p.active=null;p.lastOutcome={task:t.id,kind:x.kind,day:s.day,status:t.status};p.nextReview=s.day+(p.mission||t.domain==='procure'?1:7);z.metrics.completed++;
+ t.status='completed';t.endedAt=s.day;t.result=structuredClone(result.result);p.active=null;p.lastOutcome={task:t.id,kind:x.kind,day:s.day,status:t.status};p.nextReview=s.day+(p.mission||t.domain==='procure'?1:7);z.metrics.completed++;sealTerminalNPCTask(t);
 }
 function begin(s,z,p,a,c){
  const id=z.prefix+(++z.sequence),t={id,actor:a.id,domain:c.domain,action:structuredClone(c.action),target:c.target,site:a.site,startDay:s.day,duration:c.pre.duration,dueDay:s.day+c.pre.duration,status:'active',endedAt:null,result:null,...(c.essentialCare?{essentialCare:true}:{})};
