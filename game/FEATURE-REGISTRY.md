@@ -5,8 +5,11 @@ feature order is dynasty, livelihood, civic, wideLedger, creative,
 culturePractice, regional, npcAmbitions, mystery, clans. Existing schema4–7, 8
 (dynasty), 9 (livelihood), 11 (legacy civic) and envelope13 combinations are
 unchanged when those rules stay active. Standalone experimental schema10
-(wide) remains loadable; new wide records use envelope13. Schema12 is reserved
-for the standalone creative candidate but is **not enabled** by this patch.
+(wide) remains loadable; new wide records use envelope13. Standalone creative schema12 remains loadable; new creative writes use canonical
+envelope13. CulturePractice requires dynasty and livelihood. Its specifically
+observed historical candidate map order culturePractice,dynasty,livelihood is
+read-only: a prefix may retain it, but after any canonical cultural map the
+legacy order is refused. No arbitrary reordered maps are accepted.
 
 Only trusted module descriptors can activate a feature. Each declares version,
 marker reader, reserved legacy grammar if applicable and explicit allowed
@@ -59,3 +62,8 @@ also stays disabled until its module and contracts are integrated.
 Publication parent requested by root: civic PR18
 d11aa84abe6c9e980a71b8a31b49df6cc59ceb05, tree
 ab6b7bd309aa539fadee0da1857aac37cf91785f, exact tested civic source.
+
+Creative/culture composition extends only the explicit compatible map combinations;
+regional, npcAmbitions, mystery and clans remain disabled until their tested modules
+are integrated. Creative and cultural markers are nested and reject a false top-level
+reserved marker. See CREATIVE-CONTRACT.md and CULTURAL-PRACTICE.md.

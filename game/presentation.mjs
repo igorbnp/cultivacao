@@ -23,6 +23,7 @@ export function scene(v,{compact=false}={}){
    if(d.status==='succession-available')lines.push(row('Descendentes conhecidos disponíveis: '+d.candidates.filter(c=>c.available).map(c=>c.name+' ['+c.id+']').join('; ')+'. Continuar linhagem não transfere posses, nível ou autoridade.'));
    if(['succession-available','line-ended-or-waiting'].includes(d.status))lines.push('Use "ver linhagem" para consultar; "encerrar linhagem" é definitivo.');
   }
+  const houseDuty=(v.society?.opportunities?.sectDuties??[]).find(d=>d.member&&d.culturalPractice);if(houseDuty)lines.push(row('Prática da casa: '+houseDuty.culturalPractice.reason+' Currículo: '+houseDuty.culturalPractice.skill+'. Use "ver deveres".'));
   const recovery=v.society?.opportunities?.sectRecovery;if(recovery?.entitlement)lines.push(row('Recuperação da casa: '+recovery.entitlement.remaining+' dia(s) adquiridos; atualmente '+recovery.maxDays+' disponível(is). '+(recovery.eligible?'Digite "pedir recuperação por N dias".':recovery.reason??'')));
   if(compact)return lines.join('\n')+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
@@ -31,7 +32,7 @@ export function scene(v,{compact=false}={}){
   const apprentice=(v.society?.opportunities?.apprenticeships??[]).map(j=>`  ${j.name} [${j.mentor}] — ${j.skill}; experiência ${j.progress}/${j.neededDays} dias.`);
   const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to}] — ${r.days} dia(s).`);
   const institutions=(v.society?.institutions??[]).map(i=>`  ${i.name??i.id} [${i.id}]`);
-  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'');
+  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
@@ -55,8 +56,11 @@ export function outcome(o,view=null){
  else if(r.type==='arrived')desc=`Chegou a ${knownName(view,r.site)} após ${r.days} dias.`;
  else if(r.type==='lineage-continued')desc='Controle transferido para '+knownName(view,r.actor)+', geração '+r.generation+'. Nenhum nível, posse ou autoridade foi herdado automaticamente.';
  else if(r.type==='lineage-retired')desc='Linhagem encerrada definitivamente no dia '+r.retiredAt+'. O mundo continua; compromissos previamente autorizados do outro protagonista são preservados.';
+ else if(r.type==='sect-duty-completed'||r.type==='sect-duty-interrupted')desc=`Dever da seita: ${r.days}/${r.plannedDays} dias; saldo de crédito ${r.creditChange}; prática ${r.practice}; moedas para a casa ${r.treasuryWage}.`+(r.culturalPractice?` Currículo ${r.culturalPractice.skill}; insumos ${r.culturalPractice.materials}; dias de recolhimento ${r.culturalPractice.retreatDays}.`:'')+(r.reason?' Interrompido: '+r.reason:'');
  else if(r.type==='sect-recovered'||r.type==='sect-recovery-partial')desc=`Recuperação da casa: ${r.days}/${r.plannedDays} dia(s); rações ${resourceLine(r.provided)}; custo do tesouro ${r.treasurySpend} moedas; energia ${r.energy}, saúde ${r.hp}. Sem crédito de estudo novo.`+(r.reason?' Interrompido: '+r.reason:'');
  else if(r.type==='recovery-authorized')desc=`Autorização ${r.authorization}, para ${knownName(view,r.actor)}, ${r.days} dia(s), válida até dia ${r.expires}. Nenhuma ração foi distribuída ainda.`;
+ else if(r.type==='creative-project-success')desc=`O protótipo ${r.name} foi instalado após ${r.worked} dias e ${resourceLine(r.paid)} consumidos. Qualidade ${r.artifact.quality}; ${r.artifact.initialUses} usos iniciais. Efeitos de produção: ${stringify(r.artifact.effects)}. Avaliação ${r.roll}/${r.chance}.`;
+ else if(r.type==='creative-project-failed'||r.type==='creative-project-interrupted')desc=`O projeto ${r.name} ${r.type.endsWith('failed')?'falhou':'foi interrompido'}: ${r.worked}/${r.requested} dias reais, ${resourceLine(r.paid)} consumidos. ${r.reason??''} Nenhum novo artefato instalado.`;
  else if(r.type==='rested')desc=`Descansou ${r.days} dia(s); energia ${r.energy}, saúde ${r.hp}.`;
  else if(r.type==='bought'||r.type==='basket-bought')desc=`Pagou ${r.coin} moedas; comprou ${resourceLine(r.goods)}.`;
  else if(r.type==='sought')desc=`Pessoas encontradas: ${(r.matches??[]).map(m=>m.name+' ['+m.id+']').join(', ')||'nenhuma'}.`;
@@ -112,6 +116,7 @@ export function describeAction(x,view=null){
   case 'talk':return `Conversar com ${person(x.target)} sobre ${x.topic}`;
   case 'apprentice':return `Aprender com ${person(x.mentor)} por ${x.days} dias`;
   case 'work':return `Trabalhar como ${jobName(x.profession)} por ${x.days} dias`;
+  case 'sect-duty':return x.track==='study'?`Estudar na seita com ${person(x.mentor)} por ${x.days} dias`:`Servir à seita como ${jobName(x.profession)} por ${x.days} dias`;
   case 'sect-recovery':return `Pedir recuperação na seita por ${x.days} dia(s)`+(x.authorization?' com autorização '+x.authorization:'');
   case 'authorize-sect-recovery':return `Autorizar recuperação de ${person(x.target)} por ${x.days} dia(s)`;
   case 'rest':return `Descansar por ${x.days} dias`;
@@ -195,6 +200,10 @@ Você pode agir por texto, por exemplo:
   autorizar recuperação de [pessoa presente] por N dias
   ver linhagem / continuar linhagem com [ID conhecido] / encerrar linhagem
   ver pactos / ver portais / ver correio
+  projetar "Compasso das Brumas" na oficina-1 para calibrar cerâmica, com estrutura 3 e guia 2, por 8 dias (regras criativas)
+  ver projetos / artefatos
+  ver deveres / ver currículo / servir a seita como [ofício] por N dias
+  estudar na seita por N dias
   enviar carta para Lin Bo em até 30 dias: mensagem
 Para ações fora da tradução de frases, use :ação seguido de objeto JSON.
 O modo offline reconhece frases e sequências explícitas sem IA. Configure modelo local

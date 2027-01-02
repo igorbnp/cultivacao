@@ -97,9 +97,9 @@ function stateRow(campaign) {
  if(!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid engine revision.');
  return {revision,digest:SHA(state),state};
 }
-function unpack(row, genre, ruleset='integrated',wideLedger=false) {
+function unpack(row, genre, ruleset='integrated',wideLedger=false,creative=false,culturePractice=false) {
  if(!row||!Number.isSafeInteger(row.revision)||row.revision<0||typeof row.state!=='string'||SHA(row.state)!==row.digest)throw Error('Corrupt durable campaign (digest/revision).');
- const game=createCampaign({saveJSON:row.state,ruleset,wideLedger,...(genre===undefined?{}:{genre})});
+ const game=createCampaign({saveJSON:row.state,ruleset,wideLedger,creative,culturePractice,...(genre===undefined?{}:{genre})});
  if(game.summary().revision!==row.revision)throw Error('Durable revision does not match engine state.');
  return game;
 }
@@ -111,23 +111,23 @@ function verifySchema(db) {
  if(db.prepare('SELECT count(*) AS n FROM campaign').get().n!==1)throw Error('Save must contain exactly one canonical campaign.');
  if(!noncePattern.test(db.prepare('SELECT creation_nonce FROM campaign WHERE id=1').get()?.creation_nonce??''))throw Error('Invalid save creation metadata.');
 }
-function initialCampaign({seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false}) {
+function initialCampaign({seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false}) {
  if(importFrom!==undefined) {
   if(typeof importFrom!=='string'||!path.isAbsolute(importFrom))throw Error('Import requires an absolute legacy JSON path.');
   if(!fs.lstatSync(importFrom).isFile())throw Error('Legacy import must be a regular file.');
   let source;try{source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(fs.readFileSync(importFrom));}
   catch(e){throw Error('Unable to read legacy save as strict UTF-8; preserve the original.',{cause:e});}
-  try{return createCampaign({saveJSON:source.trim(),ruleset,wideLedger,...(genre===undefined?{}:{genre})});}
+  try{return createCampaign({saveJSON:source.trim(),ruleset,wideLedger,creative,culturePractice,...(genre===undefined?{}:{genre})});}
   catch(e){if(e.message==='Invalid save JSON.')throw Error('Invalid legacy JSON; preserve the original.');if(e.message==='Save JSON is not canonical.')throw Error('Legacy save is not canonical engine JSON; preserve it and use an explicit validated conversion.');throw e;}
  }
- return createCampaign({seed,prologueYears,genre,ruleset,wideLedger});
+ return createCampaign({seed,prologueYears,genre,ruleset,wideLedger,creative,culturePractice});
 }
 const noncePattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const temporaryName=(file,nonce)=>path.join(path.dirname(file),'.cultivacao-create-'+nonce+'.sqlite');
 const sameInode=(a,b)=>a.dev===b.dev&&a.ino===b.ino;
 function syncDirectory(file){const dir=fs.openSync(path.dirname(file),'r');try{fs.fsyncSync(dir);}finally{fs.closeSync(dir);}}
 function noSidecars(file){for(const suffix of ['-journal','-wal','-shm']){try{fs.lstatSync(file+suffix);throw Error('Unexpected sidecar during publication recovery.');}catch(e){if(e.code!=='ENOENT')throw e;}}}
-function recoverCreation(file,genre,ruleset,wideLedger){
+function recoverCreation(file,genre,ruleset,wideLedger,creative,culturePractice){
  const primary=fs.lstatSync(file);
  if(primary.nlink===1)return;
  // Exactly one known temporary alias is eligible: its UUID must be in the
@@ -139,7 +139,7 @@ function recoverCreation(file,genre,ruleset,wideLedger){
  try{
   noSidecars(file);checkHeader(file);
   const reader=new DatabaseSync(file,{readOnly:true,timeout:3000,allowExtension:false,defensive:true});
-  try{reader.exec('PRAGMA trusted_schema=OFF;');verifySchema(reader);const row=reader.prepare('SELECT creation_nonce,revision,digest,state FROM campaign WHERE id=1').get();unpack(row,genre,ruleset,wideLedger);nonce=row.creation_nonce;}
+  try{reader.exec('PRAGMA trusted_schema=OFF;');verifySchema(reader);const row=reader.prepare('SELECT creation_nonce,revision,digest,state FROM campaign WHERE id=1').get();unpack(row,genre,ruleset,wideLedger,creative,culturePractice);nonce=row.creation_nonce;}
   finally{reader.close();}
   if(typeof nonce!=='string'||!noncePattern.test(nonce))throw unsafe();
   const temp=temporaryName(file,nonce);if(file===temp)throw unsafe();
@@ -154,7 +154,7 @@ function recoverCreation(file,genre,ruleset,wideLedger){
 }
 function createFile(file, options) {
  const game=initialCampaign(options), row=stateRow(game);
- unpack(row,options.genre,options.ruleset,options.wideLedger); // prove the newly encoded image is actually reopenable before publication
+ unpack(row,options.genre,options.ruleset,options.wideLedger,options.creative,options.culturePractice); // prove the newly encoded image is actually reopenable before publication
  // Build a complete committed SQLite image before publishing the file name.
  // A same-directory hard link atomically refuses collisions instead of replacing a save.
  const nonce=randomUUID(),temp=temporaryName(file,nonce);
@@ -186,7 +186,7 @@ function createFile(file, options) {
  * handles are allowed, but BEGIN IMMEDIATE serializes writers and the engine's
  * expectedRevision/idempotency rules decide the request against latest state.
  */
-export async function openStore({path:input,seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,createOnly=false,resumeOnly=false}={}) {
+export async function openStore({path:input,seed,prologueYears,genre,importFrom,ruleset='integrated',wideLedger=false,creative=false,culturePractice=false,createOnly=false,resumeOnly=false}={}) {
  if(!['integrated','dynasty','integrated-livelihood-v1','dynasty-livelihood-v1','integrated-civic-v1','dynasty-livelihood-civic-v1'].includes(ruleset))throw Error('Unknown persistent RPG ruleset.');
  if(Number(process.versions.node.split('.')[0])<24)throw Error('Persistent tabletop requires Node.js 24 or newer.');
  if(typeof createOnly!=='boolean'||typeof resumeOnly!=='boolean'||(createOnly&&resumeOnly))throw Error('Choose create or resume, not both.');
@@ -195,8 +195,8 @@ export async function openStore({path:input,seed,prologueYears,genre,importFrom,
  if(!existed&&resumeOnly)throw Error('No save exists at this path; refusing to create it.');
  checkSidecars(file,{allowJournal:existed});
  if(existed&&importFrom!==undefined)throw Error('Import requires a new save path; existing save was not replaced.');
- if(!existed)createFile(file,{seed,prologueYears,genre,importFrom,ruleset,wideLedger});
- else recoverCreation(file,genre,ruleset,wideLedger);
+ if(!existed)createFile(file,{seed,prologueYears,genre,importFrom,ruleset,wideLedger,creative,culturePractice});
+ else recoverCreation(file,genre,ruleset,wideLedger,creative,culturePractice);
  privateFile(file);checkSidecars(file);checkHeader(file);
  const identity=fs.lstatSync(file), dirIdentity=fs.lstatSync(path.dirname(file));
  const db=connect(file);
@@ -212,7 +212,7 @@ export async function openStore({path:input,seed,prologueYears,genre,importFrom,
   requireOpen();verifyIdentity();
   const observed=db.prepare('PRAGMA data_version').get().data_version;
   if(cache===null||version!==observed) {
-   cache=unpack(select.get(),genre,ruleset,wideLedger);version=observed;
+   cache=unpack(select.get(),genre,ruleset,wideLedger,creative,culturePractice);version=observed;
   }
   return cache;
  }
@@ -249,7 +249,7 @@ export async function openStore({path:input,seed,prologueYears,genre,importFrom,
     const game=latest(), before=game.summary().revision;
     const result=game.controller(actor).submit(action,rev,id);
     if(result.ok&&!result.replayed){
-     const row=stateRow(game), candidate=unpack(row,genre,ruleset,wideLedger);
+     const row=stateRow(game), candidate=unpack(row,genre,ruleset,wideLedger,creative,culturePractice);
      if(row.revision!==before+1)throw Error('Invalid committed engine revision.');
      if(write.run(row.revision,row.digest,row.state,before).changes!==1)throw Error('Durable revision changed unexpectedly.');
      cache=candidate; // use the verified decoded bytes, not the mutable in-memory transition

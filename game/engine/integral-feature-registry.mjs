@@ -12,15 +12,15 @@ const featureOrder=keys=>FEATURE_ORDER.filter(k=>keys.includes(k));
 const stringKey=keys=>keys.join(',');
 const safe=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const descriptors=Object.freeze({
- dynasty:Object.freeze({version:1,legacySchema:8,legacyMap:false,slot:true,marker:w=>w.controlSlots?{adoptedRevision:w.controlSlots.adoptedRevision}:null}),
- livelihood:Object.freeze({version:1,legacySchema:9,legacyMap:true,marker:w=>w.society?.livelihoodPolicy?{adoptedAt:w.society.livelihoodPolicy.adoptedAt}:null}),
+ dynasty:Object.freeze({version:1,legacySchema:8,legacyMap:false,slot:true,topLevel:false,marker:w=>w.controlSlots?{adoptedRevision:w.controlSlots.adoptedRevision}:null}),
+ livelihood:Object.freeze({version:1,legacySchema:9,legacyMap:true,topLevel:false,marker:w=>w.society?.livelihoodPolicy?{adoptedAt:w.society.livelihoodPolicy.adoptedAt}:null}),
  civic:Object.freeze({version:1,legacySchema:11,legacyMap:false,marker:w=>w.civic?{adoptedAt:w.civic.adoptedAt,legacy:w.civic.adoptedAt===undefined}:null})
 });
 export const WIDE_LEDGER_DESCRIPTOR=Object.freeze({version:1,legacySchema:10,legacyMap:false,representationOnly:true,marker:w=>w.wideLedger?{adoptedAt:w.wideLedger.adoptedAt,adoptedRevision:w.wideLedger.adoptedRevision}:null});
 /** Extensions are supplied by trusted module code. A feature is not admitted
  * merely because its name is reserved. Each extension must define its marker,
  * schema and explicit permitted map combinations. Existing combinations immutable. */
-export function createFeatureRegistry({extensions={},combinations=[]}={}){
+export function createFeatureRegistry({extensions={},combinations=[],legacyCombinations=[]}={}){
  const defs={...descriptors};for(const [name,d]of Object.entries(extensions)){
   if(!FEATURE_ORDER.includes(name)||Object.hasOwn(defs,name)||!rec(d)||d.version!==1||typeof d.marker!=='function'||d.legacySchema!==undefined&&(d.legacySchema!==extensionLegacy[name]||Object.values(defs).some(x=>x.legacySchema===d.legacySchema))||d.slot||d.requires!==undefined&&(!Array.isArray(d.requires)||new Set(d.requires).size!==d.requires.length||d.requires.some(k=>k===name||!FEATURE_ORDER.includes(k))||d.legacySchema!==undefined&&d.requires.length)||d.legacyMap&&d.legacySchema===undefined)throw Error('Invalid trusted feature descriptor.');
   defs[name]=Object.freeze({...d,...(d.requires?{requires:Object.freeze([...d.requires])}:{})});
@@ -31,8 +31,9 @@ export function createFeatureRegistry({extensions={},combinations=[]}={}){
   if(!Array.isArray(c)||!c.length||new Set(c).size!==c.length||c.some(k=>!Object.hasOwn(defs,k))||stringKey(featureOrder(c))!==stringKey(c)||!c.some(k=>Object.hasOwn(extensions,k))||c.some(k=>defs[k].requires?.some(req=>!c.includes(req))))throw Error('Invalid explicit feature compatibility combination.');
   combos.add(stringKey(c));
  }
+ const aliases=new Set();for(const c of legacyCombinations){if(!Array.isArray(c)||stringKey(c)!=='culturePractice,dynasty,livelihood'||!combos.has(stringKey(featureOrder(c)))||!Object.hasOwn(extensions,'culturePractice'))throw Error('Unknown historical map alias.');aliases.add(stringKey(c));}
  function mapNames(r){
-  if(r?.actionSchema!==13)return null;const f=r.rulesetFeatures;if(!rec(f))return null;const k=Object.keys(f);if(!combos.has(stringKey(k))||!k.every(x=>Object.hasOwn(defs,x)&&f[x]===defs[x].version))return null;return k;
+  if(r?.actionSchema!==13)return null;const f=r.rulesetFeatures;if(!rec(f))return null;const k=Object.keys(f);if(!(combos.has(stringKey(k))||aliases.has(stringKey(k)))||!k.every(x=>Object.hasOwn(defs,x)&&f[x]===defs[x].version))return null;return k;
  }
  function names(r){
   if(r?.actionSchema===13)return mapNames(r);
@@ -62,10 +63,11 @@ export function createFeatureRegistry({extensions={},combinations=[]}={}){
   * New features validate exact first-record marker at runtime and no downgrade.
   */
  function checkSequence(st){
-  if(FEATURE_ORDER.some(k=>!Object.hasOwn(defs,k)&&Object.hasOwn(st.world,k)))return false;
-  const seen=new Set(),mapped=new Set();
+  if(FEATURE_ORDER.some(k=>(!Object.hasOwn(defs,k)||defs[k].topLevel===false)&&Object.hasOwn(st.world,k)))return false;
+  const seen=new Set(),mapped=new Set();let canonicalCultureSeen=false;
   for(const [i,r]of st.journal.entries()){
    const ns=names(r);if(!ns||[...seen].some(k=>!ns.includes(k))||[...mapped].some(k=>!mapNames(r)?.includes(k)))return false;
+   if(r.actionSchema===13&&ns.includes('culturePractice')){const historical=aliases.has(stringKey(ns));if(historical&&canonicalCultureSeen)return false;if(!historical)canonicalCultureSeen=true;}
    for(const k of ns){
     const d=defs[k],m=d.marker(st.world),first=!seen.has(k);
     if(!m)return false;
