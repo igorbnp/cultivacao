@@ -7,15 +7,16 @@ import { Session, grammar } from './session.mjs';
 import { help, scene, journal, result, safeLine, outcome, formatPlan } from './presentation.mjs';
 import { narrativeSelection, renderNarrative, creativeFlavor, renderFlavor } from './master-narrative.mjs';
 import { openStore } from './store.mjs';
+import { chooseRivalAction, reconstructRivalMemory } from './rival-planner.mjs';
 
 const usage=`Cultivação — RPG textual de mundo persistente
 node game/play.mjs [--save /absolute/save.sqlite] [--seed 20270103]
-  [--genre xianxia|xuanhuan] [--prologue-years 16] [--modo solo|dupla]
+  [--genre xianxia|xuanhuan] [--prologue-years 16] [--modo solo|dupla|rival]
   [--actor p|q] [--provider ollama|openai-compatible --url http://127.0.0.1:11434 --model NOME]
   [--dynasty] [--livelihood] [--import-from /absolute/legacy.json] [--new | --resume]
   --help
 O save padrão é em ~/.local/share/cultivacao/saves/default.sqlite.
-Ao abrir/retomar, informe explicitamente --modo solo ou dupla.
+Ao abrir/retomar, informe explicitamente --modo solo, dupla ou rival.
 Gênero, seed e prólogo só criam um jogo novo; ao retomar o motor preserva
 a partida existente. Não use o mesmo save em outra partida.
 --dynasty habilita sucessão explícita; --livelihood habilita recuperação da casa e sustento do mentor.
@@ -40,8 +41,8 @@ async function main(){
   const argv=process.argv.slice(2);
   if(argv.length===1&&argv[0]==='--help'){output(usage);return}
   const opts=options(argv), playerMode=opts['--modo']??'solo',actor=opts['--actor']??'p';
-  if(!opts['--new']&&!Object.hasOwn(opts,'--modo'))throw Error('Ao abrir ou retomar uma campanha, informe explicitamente --modo solo ou --modo dupla. Para nova partida, use --new.');
-  if(!['solo','dupla'].includes(playerMode)||!['p','q'].includes(actor)||playerMode==='solo'&&actor!=='p')throw Error('Modo ou ator inválido.');
+  if(!opts['--new']&&!Object.hasOwn(opts,'--modo'))throw Error('Ao abrir ou retomar uma campanha, informe explicitamente --modo solo ou --modo dupla ou --modo rival. Para nova partida, use --new.');
+  if(!['solo','dupla','rival'].includes(playerMode)||!['p','q'].includes(actor)||playerMode!=='dupla'&&actor!=='p')throw Error('Modo ou ator inválido.');
   const providers=['--provider','--url','--model'], useModel=providers.some(k=>opts[k]!==undefined);
   if(useModel&&!providers.every(k=>typeof opts[k]==='string'&&opts[k]))throw Error('Informe provedor, URL e modelo explicitamente.');
   const model=useModel?createAdapter({provider:opts['--provider'],baseUrl:opts['--url'],model:opts['--model'],structured:false,maxInputBytes:262144,timeoutMs:120000}):null;
@@ -51,8 +52,9 @@ async function main(){
   output(opts['--resume']?'Abrindo campanha existente...':'Abrindo campanha; uma nova origem simula a história de seu mundo e pode demorar.');
   const store=await openStore({path:save,...(opts['--seed']!==undefined?{seed:Number(opts['--seed'])}:{}),...(opts['--prologue-years']!==undefined?{prologueYears:Number(opts['--prologue-years'])}:{}),...(opts['--genre']?{genre:opts['--genre']}:{}),...(opts['--import-from']?{importFrom:opts['--import-from']}:{}),ruleset:opts['--livelihood']?(opts['--dynasty']?'dynasty-livelihood-v1':'integrated-livelihood-v1'):(opts['--dynasty']?'dynasty':'integrated'),createOnly:opts['--new']??false,resumeOnly:opts['--resume']??false});
   try{
-    const session=new Session(store,{mode:playerMode,actor,model});
-    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases e sequências offline (sem IA).')+'\n'+(playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
+    const rival=playerMode==='rival'?{choose:chooseRivalAction,reconstruct:reconstructRivalMemory}:null;
+    const session=new Session(store,{mode:playerMode==='rival'?'solo':playerMode,actor,model,...(rival?{rival}:{})});
+    output('CULTIVAÇÃO\n'+(model?'Interpretador: IA local explícita.':'Interpretador: frases e sequências offline (sem IA).')+'\n'+(playerMode==='rival'?'Rival: segundo protagonista toma decisões estratégicas próprias por política determinística, somente pela sua projeção e histórico; não recebe seus planos privados. O mundo, compromissos e recursos são os do motor.':playerMode==='solo'?'Solo: segundo protagonista é sustentado por uma política simples, não por uma IA estratégica. O mundo e os recursos são os do motor.':'Dupla: cada sessão exibe somente a projeção do protagonista selecionado; troca manual no mesmo aparelho.')+'\nDigite :ajuda para exemplos.\n'+scene(await session.view()));
     if(typeof store.lastCommitted==='function'){
       const last=await store.lastCommitted(actor);
       if(last)output('Última decisão própria registrada: '+JSON.stringify(last.action)+', revisão '+last.receipt.revision+'. Use :ultimo para detalhes.');
