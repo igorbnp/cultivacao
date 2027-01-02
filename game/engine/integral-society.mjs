@@ -5,11 +5,12 @@ import {isControlledActor} from './integral-controller-slots.mjs';
  */
 import {emit,rng} from './integral-world.mjs';
 import {siteFor,sameSite,ensureActorSite,siteRoutes,hubSiteId,reconcileLocality} from './integral-locality.mjs';
+import {LIVELIHOOD_KINDS,livelihoodEnabled,validLivelihoodAction,prepareLivelihood,preflightRecovery,dayRecovery,finishLivelihood,projectLivelihood,validateLivelihood} from './integral-livelihood.mjs';
 import {validSectDuty,prepareSectDuty,sectDutyOffers,preflightSectDuty,daySectDuty,finishSectDuty,dutyMentors,validateSectDuties} from './integral-sect-duty.mjs';
 import {admissionTeacherBusy,admissionOccupiedPeople,initAdmissions} from './integral-admissions.mjs';
 import {settleContinuityEstate,observeSocialConversation,visibleKin} from './integral-social-continuity.mjs';
 import {recordProfessionalPractice,projectProfessional,validateProfessional} from './integral-professional.mjs';
-export const SOCIETY_KINDS=Object.freeze(['seek','talk','work','apprentice','buy','basket','study','cultivate','breakthrough','join-sect','leave-sect','found-sect','recruit','donate','aid','petition','send','family-policy','contract','collect-contract','cancel-contract','sect-duty']);
+export const SOCIETY_KINDS=Object.freeze(['seek','talk','work','apprentice','buy','basket','study','cultivate','breakthrough','join-sect','leave-sect','found-sect','recruit','donate','aid','petition','send','family-policy','contract','collect-contract','cancel-contract','sect-duty',...LIVELIHOOD_KINDS]);
 const R=['food','water','coin','materials','essence'];
 const own=(x,k)=>Object.hasOwn(x,k),rec=x=>x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -116,11 +117,13 @@ function offerFor(s,a,profession){
  if(!int(coin)||r.capacity[j.outputResource]-r.stock[j.outputResource]+(j.input?.resource===j.outputResource?j.input.amount:0)<1||r.stock.food<food||r.stock.water<water+(j.input?.resource==='water'?j.input.amount:0)||r.stock.coin<coin||j.input&&r.stock[j.input.resource]<j.input.amount+(j.input.resource==='food'?food:0))return null;
  return {id:j.id,profession:j.profession,skill:j.skill,outputResource:j.outputResource,baseOutput:j.baseOutput,input:j.input?structuredClone(j.input):null,coinWage:coin,daily:{food,water,coin},employer:r.id};
 }
-function apprenticeship(s,a,m){
+function apprenticeship(s,a,m,mentorSupport=livelihoodEnabled(s)){
  if(!m||!m.alive||m.travel||!sameSite(s,a,m)||isControlledActor(s,m.id)||m.energy<10||enterpriseWorkers(s).has(m.id)||s.admissions&&Object.values(s.society.contracts??{}).some(c=>c.worker===m.id&&c.status==='active'))return null;
  const j=offerFor(s,a,m.traits?.profession);
  if(!j||skillLevel(m,j.skill)<=skillLevel(a,j.skill)||!(a.traits?.family?.includes(m.id)||scores(s,m.id,a.id)>=5))return null;
- return {mentor:m.id,name:m.name,offer:j,skill:j.skill,neededDays:14*(skillLevel(a,j.skill)+1),progress:a.apprenticeship?.[j.skill]??0};
+ const md=mentorSupport?{food:1,water:1,coin:Math.floor(j.daily.coin/2)}:null;
+ if(md){const site=siteFor(s,a);for(const k of ['food','water','coin']){const wages=j.daily[k]+md[k],input=j.input?.resource===k?j.input.amount:0;if(site.stock[k]<wages+input||!int(m.inventory[k],0,Number.MAX_SAFE_INTEGER-md[k]))return null;}}
+ return {mentor:m.id,name:m.name,offer:j,skill:j.skill,neededDays:14*(skillLevel(a,j.skill)+1),progress:a.apprenticeship?.[j.skill]??0,...(md?{mentorDaily:md,mentorTerms:'Rações e metade arredondada para baixo do salário do aluno, pagos pelo empregador local apenas durante ensino efetivo.'}:{})};
 }
 export function localOpportunities(s,aid){
  const a=alive(s,aid);if(!stationed(s,a))return {jobs:[],apprenticeships:[],market:null};
@@ -146,7 +149,7 @@ function validStake(s,a,x){
   if(age(s,a)<12||a.energy<10)return fail('Trabalho exige idade e energia');
   const offer=offerFor(s,a,x.profession);return offer?prep(x.days,{}, {offer,skill:offer.skill,daily:offer.daily}):fail('Não existe esta oferta local com pagamento e insumos reais');
  }
- case 'apprentice':{const m=local(s,a,x.mentor),aoffer=apprenticeship(s,a,m);return age(s,a)>=10&&a.energy>=10&&aoffer?prep(x.days,{}, {offer:aoffer.offer,mentor:m.id,skill:aoffer.skill,daily:aoffer.offer.daily}):fail('Aprendizagem exige mestre local qualificado e consentimento');}
+ case 'apprentice':{const m=local(s,a,x.mentor),aoffer=apprenticeship(s,a,m);return age(s,a)>=10&&a.energy>=10&&aoffer?prep(x.days,{}, {offer:aoffer.offer,mentor:m.id,skill:aoffer.skill,daily:aoffer.offer.daily,...(aoffer.mentorDaily?{mentorDaily:aoffer.mentorDaily}:{})}):fail('Aprendizagem exige mestre local qualificado e consentimento');}
  case 'buy':case 'basket':return quotePurchase(s,a,x);
  case 'study':{
   if(age(s,a)<6)return fail('Idade insuficiente');
@@ -200,6 +203,7 @@ function validStake(s,a,x){
 }
 const specs={seek:[['kind','role'],[]],talk:[['kind','target','topic'],[]],work:[['kind','profession','days'],[]],apprentice:[['kind','mentor','days'],[]],buy:[['kind','resource','amount'],[]],basket:[['kind','food','water'],['materials','essence']],study:[['kind','skill'],['mentor']],cultivate:[['kind','discipline','days'],[]],breakthrough:[['kind','discipline'],[]],'join-sect':[['kind','sect'],[]],'leave-sect':[['kind'],[]],'found-sect':[['kind','name','discipline'],[]],recruit:[['kind','target'],[]],donate:[['kind','resource','amount'],[]],aid:[['kind','target','resource','amount'],[]],petition:[['kind','region'],[]],send:[['kind','target','text'],[]],'family-policy':[['kind','share','receive'],[]],contract:[['kind','target','profession','days','coinPerDay'],[]],'collect-contract':[['kind','contract'],[]],'cancel-contract':[['kind','contract'],[]]};
 export function validSocietyAction(x){
+ if(LIVELIHOOD_KINDS.includes(x?.kind))return validLivelihoodAction(x);
  if(x?.kind==='sect-duty')return validSectDuty(x);
  if(!rec(x)||!own(specs,x.kind)||!schema(x,...specs[x.kind]))return false;
  if(x.kind==='family-policy')return typeof x.share==='boolean'&&typeof x.receive==='boolean';
@@ -208,7 +212,7 @@ export function validSocietyAction(x){
  for(const k of ['target','skill','mentor','sect','region','contract'])if(own(x,k)&&!id(x[k]))return false;
  return !(own(x,'role')&&!roles.includes(x.role)||own(x,'profession')&&!['worker','miner','artisan','farmer','collector','gatherer','cultivator'].includes(x.profession)||own(x,'days')&&!int(x.days,1,['work','apprentice'].includes(x.kind)?90:3650)||own(x,'discipline')&&!own(disciplines,x.discipline)||own(x,'resource')&&!R.includes(x.resource)||own(x,'amount')&&!int(x.amount,1,x.kind==='buy'?1000:1000000)||x.kind==='buy'&&!own(price,x.resource)||own(x,'name')&&!txt(x.name,80)||own(x,'topic')&&!txt(x.topic)||own(x,'text')&&!txt(x.text,500));
 }
-export function prepareSociety(s,aid,x){const a=alive(s,aid);if(!stationed(s,a)||!validSocietyAction(x))return fail('Ação inválida ou personagem indisponível');return x.kind==='sect-duty'?prepareSectDuty(s,aid,x,offerFor):validStake(s,a,x)}
+export function prepareSociety(s,aid,x){const a=alive(s,aid);if(!stationed(s,a)||!validSocietyAction(x))return fail('Ação inválida ou personagem indisponível');if(LIVELIHOOD_KINDS.includes(x.kind))return prepareLivelihood(s,aid,x);return x.kind==='sect-duty'?prepareSectDuty(s,aid,x,offerFor):validStake(s,a,x)}
 const visibleDutyOffers=(s,aid)=>sectDutyOffers(s,aid,offerFor).map(o=>s.admissions&&!o.member?{...o,admission:null,canApply:false,requirements:{reason:'Consulte a instituição; admissão exige candidatura e consentimento.'}}:o);
 function done(s,a,type,detail={}){addEvent(s,type,{actor:a.id,region:a.region,site:a.site,...detail,...(type==='message-dispatched'?{public:false,audience:[a.id]}:{})});return {ok:true,result:{type,actor:a.id,...detail}}}
 function interrupt(s,a,x,reason){return done(s,a,'society-interrupted',{action:x.kind,reason})}
@@ -225,7 +229,7 @@ export function completeSociety(s,aid,x,context){
   const c=s.society.workContracts?.[JSON.stringify(context.requestId)];
   if(!c||c.actor!==aid||c.startDay!==context.startDay||c.duration!==context.duration)return interrupt(s,a,x,'Contrato sem dias realizados');
   c.closed=true;
-  return done(s,a,c.paidDays===c.duration?(x.kind==='apprentice'?'apprenticed':'worked'):'work-partial',{profession:c.profession,days:c.paidDays,plannedDays:c.duration,wage:c.coins,rations:{food:c.food,water:c.water},production:c.output,skill:c.skill,skillsLearned:c.learned,mentor:c.mentor??null});
+  return done(s,a,c.paidDays===c.duration?(x.kind==='apprentice'?'apprenticed':'worked'):'work-partial',{profession:c.profession,days:c.paidDays,plannedDays:c.duration,wage:c.coins,rations:{food:c.food,water:c.water},production:c.output,skill:c.skill,skillsLearned:c.learned,mentor:c.mentor??null,...(c.mentorSupport?{mentorSupport:structuredClone(c.mentorSupport)}:{})});
  }
  const p=prepareSociety(s,aid,x);if(!p.ok||p.duration!==context.duration)return interrupt(s,a,x,p.reason??'Condições mudaram');
  const r=siteFor(s,a);
@@ -367,6 +371,7 @@ function purchaseDay(s,t,nextDay){
 /** Pure, exact preflight for the NEXT paid labor day. No clock, wage, output,
  * mentor, or contract mutations on failure. Scheduler can stop before metabolism. */
 export function preflightDaySociety(s,t,nextDay=s.day+1){
+ if(t?.action?.kind==='sect-recovery')return preflightRecovery(s,t,nextDay);
  if(t?.action?.kind==='sect-duty'){if(s.admissions&&s.society.apprenticeshipMentorDay?.[t.action.mentor]===nextDay)return {ok:false,code:'mentor',reason:'Mentor já ensinou durante este dia.'};if(admissionTeacherBusy(s,t.action.mentor,nextDay))return {ok:false,code:'mentor',reason:'O mentor assumiu compromisso de admissão ou ensino.'};return preflightSectDuty(s,t,offerFor,nextDay);}
  if(!t||!['work','apprentice'].includes(t.action?.kind))return {ok:true};
  const block=(code,reason)=>({ok:false,code,reason});
@@ -378,24 +383,28 @@ export function preflightDaySociety(s,t,nextDay=s.day+1){
  if(age(s,a)<(t.action.kind==='apprentice'?10:12))return block('age','Idade insuficiente para o trabalho');
  const r=siteFor(s,a);if(!r)return block('site','Sítio indisponível');const j=jobFor(r,snapshot.profession);
  if(!r||r.welcome?.[a.id]===false||!j||j.id!==snapshot.id)return block('offer','Oferta de trabalho não existe ou autoridade local recusou');
- const coin=j.coinWage,input=j.input??null,output=j.outputResource;
- if(r.stock.food<1||r.stock.water<1+(input?.resource==='water'?input.amount:0)||r.stock.coin<coin)return block('pay','Empregador não dispõe de salário ou ração diária');
- if(input&&r.stock[input.resource]<input.amount+(input.resource==='food'?1:0))return block('input','Insumo real do trabalho indisponível');
+ const coin=j.coinWage,input=j.input??null,output=j.outputResource,md=t.prepared?.mentorDaily;
+ if(md&&(!livelihoodEnabled(s)||!t.prepared.mentor||md.food!==1||md.water!==1||md.coin!==Math.floor(snapshot.daily.coin/2)))return block('mentor','Termos de apoio ao mentor inválidos.');
+ const pays={food:1+(md?.food??0),water:1+(md?.water??0),coin:coin+(md?.coin??0)};
+ if(r.stock.food<pays.food||r.stock.water<pays.water+(input?.resource==='water'?input.amount:0)||r.stock.coin<pays.coin)return block('pay',md?'Empregador não dispõe de salário ou ração diária do trabalhador e apoio acordado ao mentor':'Empregador não dispõe de salário ou ração diária');
+ if(input&&r.stock[input.resource]<input.amount+(md?(pays[input.resource]??0):input.resource==='food'?1:0))return block('input','Insumo real do trabalho indisponível');
  if(r.capacity[output]-r.stock[output]+(input?.resource===output?input.amount:0)<1)return block('capacity','Sem capacidade para a produção contratada');
  if(!int(a.inventory.food,0,Number.MAX_SAFE_INTEGER-1)||!int(a.inventory.water,0,Number.MAX_SAFE_INTEGER-1)||!int(a.inventory.coin,0,Number.MAX_SAFE_INTEGER-coin))return block('capacity','Inventário não comporta pagamento');
- if(t.prepared.mentor){if(s.admissions&&(s.society.apprenticeshipMentorDay?.[t.prepared.mentor]===nextDay||s.society.sectDutyMentorDay?.[t.prepared.mentor]===nextDay))return block('mentor','Mentor já trabalhou ou ensinou durante este dia');if(admissionTeacherBusy(s,t.prepared.mentor,nextDay))return block('mentor','Mentor tem compromisso institucional previamente assumido');const m=local(s,a,t.prepared.mentor);if(!m||!apprenticeship(s,a,m))return block('mentor','Mentor ausente, indisposto ou não mais qualificado');}
+ if(t.prepared.mentor){if(s.admissions&&(s.society.apprenticeshipMentorDay?.[t.prepared.mentor]===nextDay||s.society.sectDutyMentorDay?.[t.prepared.mentor]===nextDay))return block('mentor','Mentor já trabalhou ou ensinou durante este dia');if(admissionTeacherBusy(s,t.prepared.mentor,nextDay))return block('mentor','Mentor tem compromisso institucional previamente assumido');const m=local(s,a,t.prepared.mentor);if(!m||!apprenticeship(s,a,m,!!md))return block('mentor','Mentor ausente, indisposto ou não mais qualificado');}
  return {ok:true};
 }
 /** Close an interrupted contract without inventing elapsed labor or discarding
  * actual earned payments. May be called before planned due day. */
 export function finishSocietyBlocked(s,t,detail){
+ if(t?.action?.kind==='sect-recovery')return finishLivelihood(s,t,detail);
  if(t?.action?.kind==='sect-duty')return finishSectDuty(s,t,detail);
  const a=s.actors[t.actor];if(!a||!['work','apprentice'].includes(t.action?.kind))return fail('Contrato não disponível');
  const c=s.society.workContracts?.[JSON.stringify(t.requestId)],reason=detail?.reason??String(detail??'Condições de trabalho mudaram'),code=detail?.code??'blocked';
  if(c){c.closed=true;c.blocked={code,reason,day:s.day};}
- return done(s,a,'work-partial',{profession:c?.profession??t.prepared?.offer?.profession??t.action.profession,days:c?.paidDays??0,plannedDays:t.duration,wage:c?.coins??0,rations:{food:c?.food??0,water:c?.water??0},production:c?.output??{resource:t.prepared?.offer?.outputResource??null,amount:0},skill:c?.skill??t.prepared?.skill??null,skillsLearned:c?.learned??0,mentor:c?.mentor??t.prepared?.mentor??null,reason,code});
+ return done(s,a,'work-partial',{profession:c?.profession??t.prepared?.offer?.profession??t.action.profession,days:c?.paidDays??0,plannedDays:t.duration,wage:c?.coins??0,rations:{food:c?.food??0,water:c?.water??0},production:c?.output??{resource:t.prepared?.offer?.outputResource??null,amount:0},skill:c?.skill??t.prepared?.skill??null,skillsLearned:c?.learned??0,mentor:c?.mentor??t.prepared?.mentor??null,...(c?.mentorSupport?{mentorSupport:structuredClone(c.mentorSupport)}:{}),reason,code});
 }
 export function daySociety(s,t,nextDay=s.day+1){
+ if(t?.action?.kind==='sect-recovery')return dayRecovery(s,t,nextDay);
  if(t?.action?.kind==='sect-duty')return daySectDuty(s,t,offerFor,nextDay,relation);
  if(t?.action?.kind==='family-policy'&&nextDay===t.startDay+1){const a=alive(s,t.actor);if(a&&!a.travel){a.traits.shareRations=t.action.share;a.traits.familySupport=t.action.receive;}return null;}
 
@@ -405,14 +414,15 @@ export function daySociety(s,t,nextDay=s.day+1){
  const a=alive(s,t.actor);if(!a||a.travel)return null;
  const ss=s.society;(ss.workContracts??={});
  const snapshot=t.prepared?.offer;if(!snapshot)return null;
- const contractKey=JSON.stringify(t.requestId);const c=ss.workContracts[contractKey]??={actor:a.id,startDay:t.startDay,duration:t.duration,region:a.region,site:snapshot.employer,offer:snapshot.id,profession:snapshot.profession,skill:snapshot.skill,mentor:t.prepared.mentor??null,paidDays:0,lastDay:t.startDay,coins:0,food:0,water:0,output:{resource:snapshot.outputResource,amount:0},learned:0,closed:false};
+ const contractKey=JSON.stringify(t.requestId);const c=ss.workContracts[contractKey]??={actor:a.id,startDay:t.startDay,duration:t.duration,region:a.region,site:snapshot.employer,offer:snapshot.id,profession:snapshot.profession,skill:snapshot.skill,mentor:t.prepared.mentor??null,paidDays:0,lastDay:t.startDay,coins:0,food:0,water:0,output:{resource:snapshot.outputResource,amount:0},learned:0,closed:false,...(t.prepared.mentorDaily?{mentorSupport:{food:0,water:0,coin:0},mentorSupportTerms:structuredClone(t.prepared.mentorDaily)}:{})};
  if(c.closed||nextDay<=c.lastDay||c.actor!==a.id)return c;
  c.lastDay=nextDay;
  if(c.site!==a.site||age(s,a)<(c.mentor?10:12)||a.energy<1)throw Error('Daily preflight actor invariant');
  const r=siteFor(s,a),offer=offerFor(s,a,c.profession),mentor=c.mentor?local(s,a,c.mentor):null;
- if(!offer||offer.id!==c.offer||c.mentor&&!apprenticeship(s,a,mentor))throw Error('Daily preflight offer invariant');
+ if(!offer||offer.id!==c.offer||c.mentor&&!apprenticeship(s,a,mentor,!!t.prepared.mentorDaily))throw Error('Daily preflight offer invariant');
  const d=offer.daily;if(!int(a.inventory.food,0,Number.MAX_SAFE_INTEGER-d.food)||!int(a.inventory.water,0,Number.MAX_SAFE_INTEGER-d.water)||!int(a.inventory.coin,0,Number.MAX_SAFE_INTEGER-d.coin))throw Error('Daily preflight inventory invariant');
  if(!move(r.stock,a.inventory,'food',d.food)||!move(r.stock,a.inventory,'water',d.water)||!move(r.stock,a.inventory,'coin',d.coin))throw Error('Daily contract payment invariant');
+ if(c.mentorSupport){const m=c.mentorSupportTerms;if(!mentor||!m)throw Error('Mentor support invariant');for(const k of ['food','water','coin']){if(m[k]&&!move(r.stock,mentor.inventory,k,m[k]))throw Error('Mentor support custody invariant');c.mentorSupport[k]+=m[k];}}
  a.energy=Math.max(0,a.energy-1);c.paidDays++;c.food+=d.food;c.water+=d.water;c.coins+=d.coin;
  a.traits.workDays=(a.traits.workDays??0)+1;
  // Produce only a bounded actual useful output from the authored job, after real inputs.
@@ -468,16 +478,16 @@ export function tickSociety(s,days=1,{deferLocality=false}={}){
 export function householdTransfers(s,aid,fromDay=s.day,toDay=s.day){return s.events.filter(e=>e.kind==='family-ration'&&e.day>=fromDay&&e.day<=toDay&&(e.from===aid||e.to===aid)).map(e=>({day:e.day,from:e.from,to:e.to,resource:e.resource,amount:e.amount}));}
 export function projectSociety(s,aid){
  const a=s.actors[aid],ss=s.society;if(!a||!ss?.initialized)return null;
- return {age:age(s,a),rank:a.rank,cultivation:structuredClone(a.cultivation??{}),membership:a.faction??null,household:{members:visibleKin(s,aid).map(k=>({id:k,name:s.actors[k]?.name??k,local:s.actors[k]?.alive&&s.actors[k]?.site===a.site&&!s.actors[k]?.travel})),policy:'Explicit local household support; donor and receiver policies govern future transfers',enabled:a.traits.familySupport===true,share:a.traits.shareRations===true,recentTransfers:householdTransfers(s,aid,Math.max(0,s.day-7),s.day)},professional:projectProfessional(s,aid),opportunities:{...localOpportunities(s,aid),sectDuties:visibleDutyOffers(s,aid)},contacts:structuredClone(ss.contacts[aid]??{}),localPeople:a.travel?[]:Object.values(s.actors).filter(b=>b.id!==aid&&b.alive&&!b.travel&&sameSite(s,a,b)).map(b=>({id:b.id,name:b.name,role:b.traits.profession,rank:b.rank,relation:scores(s,aid,b.id)})),
+ return {age:age(s,a),rank:a.rank,cultivation:structuredClone(a.cultivation??{}),membership:a.faction??null,household:{members:visibleKin(s,aid).map(k=>({id:k,name:s.actors[k]?.name??k,local:s.actors[k]?.alive&&s.actors[k]?.site===a.site&&!s.actors[k]?.travel})),policy:'Explicit local household support; donor and receiver policies govern future transfers',enabled:a.traits.familySupport===true,share:a.traits.shareRations===true,recentTransfers:householdTransfers(s,aid,Math.max(0,s.day-7),s.day)},professional:projectProfessional(s,aid),opportunities:{...localOpportunities(s,aid),sectDuties:visibleDutyOffers(s,aid),...(livelihoodEnabled(s)?{sectRecovery:projectLivelihood(s,aid)}:{})},contacts:structuredClone(ss.contacts[aid]??{}),localPeople:a.travel?[]:Object.values(s.actors).filter(b=>b.id!==aid&&b.alive&&!b.travel&&sameSite(s,a,b)).map(b=>({id:b.id,name:b.name,role:b.traits.profession,rank:b.rank,relation:scores(s,aid,b.id)})),
   institutions:Object.values(ss.institutions).filter(t=>!a.travel&&t.site===a.site||t.members.includes(aid)).map(t=>s.admissions&&(a.travel||t.site!==a.site)?{id:t.id,name:t.name,kind:t.kind,region:t.region,site:t.site,notice:'Identidade conhecida; tesouraria, liderança, membros e influência exigem inspeção ou relato recebido.'}:({id:t.id,name:t.name,kind:t.kind,region:t.region,site:t.site,leader:t.leader,status:t.status,members:t.members.length,...(t.members.includes(aid)?{treasury:structuredClone(t.treasury),influence:structuredClone(t.influence),siteInfluence:structuredClone(t.siteInfluence)}:{})})),
   contracts:Object.values(ss.contracts).filter(c=>c.owner===aid||c.worker===aid).map(c=>({id:c.id,owner:c.owner,worker:c.worker,site:c.site,days:c.days,worked:c.worked,status:c.status,escrow:structuredClone(c.escrow),output:structuredClone(c.output)})),relationshipMemory:structuredClone(Object.fromEntries(Object.entries(ss.relationshipMemory).filter(([k])=>k.startsWith(aid+':')))),mail:Object.values(ss.messages).filter(m=>m.from===aid||m.to===aid&&m.status==='delivered').map(m=>({id:m.id,from:m.from,to:m.to,text:m.text,...(m.from===aid?{status:'dispatched'}:{status:'received',deliveredAt:m.deliveredAt})}))};
 }
 export function interruptFor(s,aid){return Object.values(s.society?.messages??{}).filter(m=>m.to===aid&&m.status==='delivered'&&m.deliveredAt===s.day).map(m=>({kind:'addressed-message',id:m.id,from:m.from,day:m.deliveredAt}));}
-export function validateSociety(s){if(!validateSectDuties(s)||!validateProfessional(s))return false;if(s.society?.apprenticeshipMentorDay!==undefined&&(!rec(s.society.apprenticeshipMentorDay)||Object.entries(s.society.apprenticeshipMentorDay).some(([k,v])=>!s.actors[k]||!int(v,0,s.day))))return false;const occupiedEnterprise=enterpriseWorkers(s);if(Object.values(s.society?.contracts??{}).some(c=>c.status==='active'&&occupiedEnterprise.has(c.worker)))return false;
+export function validateSociety(s){if(!validateSectDuties(s)||!validateProfessional(s)||!validateLivelihood(s))return false;if(s.society?.apprenticeshipMentorDay!==undefined&&(!rec(s.society.apprenticeshipMentorDay)||Object.entries(s.society.apprenticeshipMentorDay).some(([k,v])=>!s.actors[k]||!int(v,0,s.day))))return false;const occupiedEnterprise=enterpriseWorkers(s);if(Object.values(s.society?.contracts??{}).some(c=>c.status==='active'&&occupiedEnterprise.has(c.worker)))return false;
  const z=s.society;if(!z?.initialized||!rec(z.institutions)||!rec(z.messages)||!rec(z.workContracts??{})||!rec(z.purchases??{})||!rec(z.contracts)||!rec(z.relationshipMemory)||!rec(z.cargo)||!rec(z.households)||!rec(z.contacts)||!int(z.lastTick,0,s.day)||!int(z.sequence))return false;
  for(const [id,t] of Object.entries(z.institutions)){if(id!==t.id||!s.regions[t.region]||!s.locality.sites[t.site]||!s.polities[t.polity]||!['sect','polity'].includes(t.kind)||!['active','dissolved'].includes(t.status)||!Array.isArray(t.members)||new Set(t.members).size!==t.members.length||!R.every(k=>int(t.treasury[k]))||t.status==='active'&&(!t.members.includes(t.leader)||!s.actors[t.leader]))return false;for(const k of t.members)if(!s.actors[k])return false;for(const [r,v] of Object.entries(t.influence))if(!s.regions[r]||!int(v,0,100))return false;}
  for(const c of Object.values(z.purchases??{})){if(!s.actors[c.actor]||!s.regions[c.region]||!s.locality.sites[c.site]||!int(c.startDay,0,s.day)||!int(c.day,c.startDay+1,s.day)||!rec(c.goods)||Object.entries(c.goods).some(([k,n])=>!['food','water','materials','essence'].includes(k)||!int(n,1,1000))||!int(c.coin)||typeof c.success!=='boolean')return false;if(!c.success&&(c.coin!==0||Object.keys(c.goods).length))return false;}
- for(const c of Object.values(z.workContracts??{}))if(!s.actors[c.actor]||!s.regions[c.region]||!s.locality.sites[c.site]||!int(c.duration,1,90)||!int(c.startDay,0,s.day)||!int(c.lastDay,c.startDay,s.day)||!int(c.paidDays,0,c.duration)||!int(c.coins)||!int(c.food)||!int(c.water)||!int(c.learned)||typeof c.closed!=='boolean'||!R.includes(c.output?.resource)||!int(c.output.amount))return false;
+ for(const c of Object.values(z.workContracts??{}))if(!s.actors[c.actor]||!s.regions[c.region]||!s.locality.sites[c.site]||!int(c.duration,1,90)||!int(c.startDay,0,s.day)||!int(c.lastDay,c.startDay,s.day)||!int(c.paidDays,0,c.duration)||!int(c.coins)||!int(c.food)||!int(c.water)||!int(c.learned)||typeof c.closed!=='boolean'||!R.includes(c.output?.resource)||!int(c.output.amount)||c.mentorSupport!==undefined&&(!livelihoodEnabled(s)||!c.mentor||!s.actors[c.mentor]||!rec(c.mentorSupportTerms)||c.mentorSupportTerms.food!==1||c.mentorSupportTerms.water!==1||!int(c.mentorSupportTerms.coin)||!rec(c.mentorSupport)||['food','water','coin'].some(k=>!int(c.mentorSupport[k])||c.mentorSupport[k]!==c.paidDays*c.mentorSupportTerms[k])))return false;
  for(const [key,c]of Object.entries(z.contracts))if(key!==c.id||!s.actors[c.owner]||!s.actors[c.worker]||!s.locality.sites[c.site]||!int(c.days,1,90)||!int(c.worked,0,c.days)||!['active','complete','interrupted','cancelled','collected'].includes(c.status)||!R.every(k=>int(c.escrow[k])&&int(c.output[k])))return false;
  for(const [key,c] of Object.entries(z.cargo)){const route=s.routes[c.routeId];if(key!==c.id||!z.institutions[c.institution]||!route||!['levy','relief'].includes(c.direction)||!R.includes(c.resource)||!int(c.amount,1)||!int(c.departedAt,0,s.day)||!int(c.arrivesAt,c.departedAt+route.days)||!((route.from===c.from&&route.to===c.to)||(route.to===c.from&&route.from===c.to)))return false;}
  for(const m of Object.values(z.messages)){if(!s.actors[m.from]||!s.actors[m.to]||!s.regions[m.origin]||!s.regions[m.destination]||!id(m.location)||!id(m.originSite)||!id(m.destinationSite)||!Array.isArray(m.path)||!int(m.index,0,m.path.length)||!int(m.nextDay)||!['traveling','held','delivered'].includes(m.status)||!txt(m.text,500))return false;for(const e of m.path)if(!['macro','site'].includes(e.kind)||e.kind==='macro'&&!s.routes[e.route]||!id(e.from)||!id(e.to)||!int(e.days,1))return false;}

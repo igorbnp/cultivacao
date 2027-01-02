@@ -23,6 +23,7 @@ export function scene(v,{compact=false}={}){
    if(d.status==='succession-available')lines.push(row('Descendentes conhecidos disponíveis: '+d.candidates.filter(c=>c.available).map(c=>c.name+' ['+c.id+']').join('; ')+'. Continuar linhagem não transfere posses, nível ou autoridade.'));
    if(['succession-available','line-ended-or-waiting'].includes(d.status))lines.push('Use "ver linhagem" para consultar; "encerrar linhagem" é definitivo.');
   }
+  const recovery=v.society?.opportunities?.sectRecovery;if(recovery?.entitlement)lines.push(row('Recuperação da casa: '+recovery.entitlement.remaining+' dia(s) adquiridos; atualmente '+recovery.maxDays+' disponível(is). '+(recovery.eligible?'Digite "pedir recuperação por N dias".':recovery.reason??'')));
   if(compact)return lines.join('\n')+'\nUse :ver para pessoas e possibilidades no local; :historia para a crônica conhecida.';
   const family=(v.society?.household?.members??[]).map(n=>`  ${n.name} [${n.id}]${n.local?' — presente':''}`);
   const near=(v.society?.localPeople??w.actors??[]).map(n=>`  ${n.name} [${n.id}] — ${jobName(n.role??n.profession)}; vínculo ${n.relation??'desconhecido'}`);
@@ -54,6 +55,8 @@ export function outcome(o,view=null){
  else if(r.type==='arrived')desc=`Chegou a ${knownName(view,r.site)} após ${r.days} dias.`;
  else if(r.type==='lineage-continued')desc='Controle transferido para '+knownName(view,r.actor)+', geração '+r.generation+'. Nenhum nível, posse ou autoridade foi herdado automaticamente.';
  else if(r.type==='lineage-retired')desc='Linhagem encerrada definitivamente no dia '+r.retiredAt+'. O mundo continua; compromissos previamente autorizados do outro protagonista são preservados.';
+ else if(r.type==='sect-recovered'||r.type==='sect-recovery-partial')desc=`Recuperação da casa: ${r.days}/${r.plannedDays} dia(s); rações ${resourceLine(r.provided)}; custo do tesouro ${r.treasurySpend} moedas; energia ${r.energy}, saúde ${r.hp}. Sem crédito de estudo novo.`+(r.reason?' Interrompido: '+r.reason:'');
+ else if(r.type==='recovery-authorized')desc=`Autorização ${r.authorization}, para ${knownName(view,r.actor)}, ${r.days} dia(s), válida até dia ${r.expires}. Nenhuma ração foi distribuída ainda.`;
  else if(r.type==='rested')desc=`Descansou ${r.days} dia(s); energia ${r.energy}, saúde ${r.hp}.`;
  else if(r.type==='bought'||r.type==='basket-bought')desc=`Pagou ${r.coin} moedas; comprou ${resourceLine(r.goods)}.`;
  else if(r.type==='sought')desc=`Pessoas encontradas: ${(r.matches??[]).map(m=>m.name+' ['+m.id+']').join(', ')||'nenhuma'}.`;
@@ -100,6 +103,8 @@ export function describeAction(x,view=null){
   case 'talk':return `Conversar com ${person(x.target)} sobre ${x.topic}`;
   case 'apprentice':return `Aprender com ${person(x.mentor)} por ${x.days} dias`;
   case 'work':return `Trabalhar como ${jobName(x.profession)} por ${x.days} dias`;
+  case 'sect-recovery':return `Pedir recuperação na seita por ${x.days} dia(s)`+(x.authorization?' com autorização '+x.authorization:'');
+  case 'authorize-sect-recovery':return `Autorizar recuperação de ${person(x.target)} por ${x.days} dia(s)`;
   case 'rest':return `Descansar por ${x.days} dias`;
   case 'live':return `Deixar passar ${x.days} dias`;
   case 'seek':return `Procurar ${jobName(x.role)} no local`;
@@ -177,6 +182,8 @@ Você pode agir por texto, por exemplo:
   cultivar espírito por 7 dias
   ver admissões / consultar admissão na [instituição conhecida]
   ver família / ver memória / ver herança
+  ver recuperação / pedir recuperação por N dias [com autorização ID]
+  autorizar recuperação de [pessoa presente] por N dias
   ver linhagem / continuar linhagem com [ID conhecido] / encerrar linhagem
   ver pactos / ver portais / ver correio
   enviar carta para Lin Bo em até 30 dias: mensagem

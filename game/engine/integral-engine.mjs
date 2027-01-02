@@ -8,6 +8,7 @@ import {TECHNIQUE_KINDS,validTechniqueAction,initTechnique,prepareTechnique,comp
 import {GATHER_KINDS,validGatherAction,initGathering,prepareGather,completeGather,projectGather,validateGather} from './integral-gathering.mjs';
 import {GENRE_KINDS,validGenreAction,initGenre,prepareGenre,completeGenre,projectGenre,validateGenre} from './integral-genre.mjs';
 import {initSociety,tickSociety,prepareSociety,completeSociety,projectSociety,validateSociety,SOCIETY_KINDS,validSocietyAction,interruptFor,daySociety,householdTransfers,preflightDaySociety,finishSocietyBlocked} from './integral-society.mjs';
+import {LIVELIHOOD_KINDS,livelihoodEnabled,initLivelihoodPolicy,finishLivelihood,recoveryPaidToday} from './integral-livelihood.mjs';
 import {ADMISSION_KINDS,validAdmissionAction,initAdmissions,admissionsView,prepareAdmission,completeAdmission,dayAdmission,afterAdmissionDay,tickAdmissions,decideAdmissionGrants,projectAdmissions,validateAdmissions} from './integral-admissions.mjs';
 import {SOCIAL_CONTINUITY_KINDS,validSocialContinuityAction,initializeSocialContinuity,prepareSocialContinuity,completeSocialContinuity,projectSocialContinuity,validateSocialContinuity,tickSocialContinuity} from './integral-social-continuity.mjs';
 import {LOGISTICS_KINDS,validLogisticsAction,initLogistics,prepareLogistics,completeLogistics,prepareLogisticsTravel,beginLogisticsTravel,tickLogistics,interruptLogistics,projectLogistics,projectLogisticsWorld,validateLogistics} from './integral-logistics.mjs';
@@ -36,7 +37,11 @@ export function validAction(x){
 }
 // V4 has different physical custody; prior world schemas are deliberately rejected.
 const v6Kinds=[...TECHNIQUE_KINDS,...GATHER_KINDS,...GENRE_KINDS];
-function validRecordedAction(r){const k=r.action?.kind,step=r.action?.step?.kind;return (r.actionSchema===8||!isLineageAction(r.action)&&(r.actionSchema===7||(!extendedKinds.includes(k)&&!extendedKinds.includes(step)&&(r.actionSchema===6||r.actionSchema===5&&!v6Kinds.includes(k)&&!v6Kinds.includes(step)||r.actionSchema===4&&!v6Kinds.includes(k)&&!v6Kinds.includes(step)&&!ENTERPRISE_KINDS.includes(k)&&!ENTERPRISE_KINDS.includes(step)))))&&validAction(r.action)}
+// Separate immutable historical feature grammars. 8=dynasty-only, 9=livelihood-only,
+// 13=combined dynasty+livelihood; 10/11/12 are reserved by other independent work.
+const recordHasDynasty=r=>r?.actionSchema===8||r?.actionSchema===13;
+const recordHasLivelihood=r=>r?.actionSchema===9||r?.actionSchema===13;
+function validRecordedAction(r){const k=r.action?.kind,step=r.action?.step?.kind;if(r.actionSchema===13)return keys(r.rulesetFeatures,['dynasty','livelihood'])&&Object.keys(r.rulesetFeatures).join(',')==='dynasty,livelihood'&&r.rulesetFeatures.dynasty===1&&r.rulesetFeatures.livelihood===1&&validAction(r.action);if(r.actionSchema===9)return keys(r.rulesetFeatures,['livelihood'])&&r.rulesetFeatures.livelihood===1&&r.slot===undefined&&!isLineageAction(r.action)&&validAction(r.action);if(r.rulesetFeatures!==undefined||LIVELIHOOD_KINDS.includes(k)||LIVELIHOOD_KINDS.includes(step))return false;return (r.actionSchema===8||!isLineageAction(r.action)&&(r.actionSchema===7||(!extendedKinds.includes(k)&&!extendedKinds.includes(step)&&(r.actionSchema===6||r.actionSchema===5&&!v6Kinds.includes(k)&&!v6Kinds.includes(step)||r.actionSchema===4&&!v6Kinds.includes(k)&&!v6Kinds.includes(step)&&!ENTERPRISE_KINDS.includes(k)&&!ENTERPRISE_KINDS.includes(step)))))&&validAction(r.action)}
 function routeAt(s,a,to){return localRoute(s,a.id,to)}
 function waterAccess(s,a){const r=siteFor(s,a),v=r?.access?.water,reserve=(r?.population??0)*(v?.reserveDays??7);return {allowed:!!v&&v.kind==='communal'&&!a.travel&&a.alive&&(r.welcome?.[a.id]??true),reserve,maxPerDay:v?.maxPerDay??0,available:Math.max(0,Math.min(v?.maxPerDay??0,(r?.stock?.water??0)-reserve))}}
 function below(a,x){const z=x.stop;return a.hp<z.hpBelow?'HP threshold':a.energy<(z.energyBelow??0)?'Energy threshold':a.inventory.food<z.foodBelow?'Food threshold':a.inventory.water<z.waterBelow?'Water threshold':a.inventory.coin<z.coinBelow?'Coin threshold':null}
@@ -71,7 +76,7 @@ function completeRoutine(st,t){
  if(stage.societyBlocked)result=finishSocietyBlocked(st.world,stage,stage.societyBlocked);
  if(!result&&(stage.interrupted||!a.alive)&&['work','apprentice'].includes(stage.action.kind)){
   const c=st.world.society.workContracts?.[JSON.stringify(stage.requestId)];
-  if(c){c.closed=true;result=ok({type:'work-partial',days:c.paidDays,plannedDays:c.duration,wage:c.coins,rations:{food:c.food,water:c.water},production:clone(c.output),skillsLearned:c.learned,reason:stage.interrupted??'Actor died.'});}
+  if(c){c.closed=true;result=ok({type:'work-partial',days:c.paidDays,plannedDays:c.duration,wage:c.coins,rations:{food:c.food,water:c.water},production:clone(c.output),skillsLearned:c.learned,...(c.mentorSupport?{mentorSupport:clone(c.mentorSupport)}:{}),reason:stage.interrupted??'Actor died.'});}
  }
  result??=complete(st,stage);
  if(result.retry){t.dueDay=stage.dueDay;return result;}
@@ -88,6 +93,7 @@ function complete(st,t){
  const s=st.world,a=s.actors[t.actor],x=t.action;
  if(x.kind==='routine')return completeRoutine(st,t);
  if(ADMISSION_KINDS.includes(x.kind))return completeAdmission(s,t.actor,x,t);
+ if(LIVELIHOOD_KINDS.includes(x.kind))return finishLivelihood(s,t,t.societyBlocked);
  if(t.societyBlocked)return finishSocietyBlocked(s,t,t.societyBlocked);
  if(x.kind==='produce-workshop'&&(t.enterpriseBlocked||t.interrupted||!a?.alive))return completeEnterprise(s,t.actor,x,{...clone(t.prepared),startDay:t.startDay,duration:t.duration,dueDay:t.dueDay,requestId:t.requestId,blockedReason:t.enterpriseBlocked??t.interrupted??'Actor died.'});
  if(!a?.alive)return fail('Actor died.');
@@ -135,10 +141,10 @@ function advancePending(st){
    if(integratedState(world))tickSocialContinuity(world);tickSociety(world,1,{deferLocality:true});tickProgression(world);tickEnterprise(world);tickTechnique(world);tickIntegrated(world);
    for(const k of IDs){const aid=actorForSlot(world,k),a=world.actors[aid],wrapper=st.pending[k],t=activeTask(wrapper);
     if(t&&ADMISSION_KINDS.includes(t.action.kind)){afterAdmissionDay(world,t);if(t.admissionInterrupted){t.dueDay=world.day;wrapper.dueDay=world.day;}}
-    if(t?.action.kind==='rest'&&a.alive&&!a.travel&&a.traits.foodMissed===0&&a.traits.waterMissed===0){
+    if((t?.action.kind==='rest'||t?.action.kind==='sect-recovery'&&recoveryPaidToday(world,t))&&a.alive&&!a.travel&&a.traits.foodMissed===0&&a.traits.waterMissed===0){
      a.energy=Math.min(a.maxEnergy,a.energy+2);a.hp=Math.min(a.maxHp,a.hp+1);
     }
-    const reason=wrapper?.action.kind==='routine'?(below(a,wrapper.action)??((interruptFor(world,aid).length||interruptLogistics(world,aid))?'Addressed message arrived.':null)):t&&['live','rest'].includes(t.action.kind)&&(interruptFor(world,aid).length||interruptLogistics(world,aid))?'Addressed message arrived.':null;
+    const reason=wrapper?.action.kind==='routine'?(below(a,wrapper.action)??((interruptFor(world,aid).length||interruptLogistics(world,aid))?'Addressed message arrived.':null)):t&&['live','rest','sect-recovery'].includes(t.action.kind)&&(interruptFor(world,aid).length||interruptLogistics(world,aid))?'Addressed message arrived.':null;
     if(reason&&t){t.dueDay=world.day;wrapper.dueDay=world.day;t.interrupted=reason;}
    }
    return !living.some(k=>!world.actors[actorForSlot(world,k)].alive||st.pending[k].dueDay<=world.day);
@@ -154,8 +160,8 @@ function advancePending(st){
  }
  return done;
 }
-function projection(st,slot,integrated=false,dynasty=false){
- const s=st.world,aid=actorForSlot(s,slot),p=st.pending[slot],a=s.actors[aid],line=dynasty?projectDynasty(s,slot,st.pending):null;
+function projection(st,slot,integrated=false,dynasty=false,livelihood=false){
+ const s=st.world,shadow=livelihood&&!livelihoodEnabled(s)&&!IDs.some(k=>st.pending[k])?{...s,society:{...s.society,livelihoodPolicy:{version:1,adoptedAt:s.day}}}:s,aid=actorForSlot(s,slot),p=st.pending[slot],a=s.actors[aid],line=dynasty?projectDynasty(s,slot,st.pending):null;
  if(dynasty&&!a.alive){
   // A dead character has no ongoing field of view. The player can inspect a
   // memorial and choose an eligible known descendant, but no live site.
@@ -163,7 +169,7 @@ function projection(st,slot,integrated=false,dynasty=false){
   const death=a.traits.continuityDeathDay??s.events.findLast(e=>e.kind==='actor-died'&&e.actorId===aid)?.day;
   return {revision:st.revision,day:s.day,year:Math.floor(s.day/365),needsDecision:false,world:{actor,age:death===undefined?null:Math.floor((death-a.bornAt)/365),world:{name:'Memorial'},site:null,region:null,actors:[],routes:[],events:[]},pending:null,recentOutcomes:clone(st.outcomes[slot].filter(o=>o.actor===aid).slice(-20)),dynasty:line};
  }
- return {revision:st.revision,day:s.day,year:Math.floor(s.day/365),needsDecision:s.actors[aid].alive&&!p,world:integratedState(s)?projectLogisticsWorld(s,aid):projectWorld(s,aid),communalWater:integratedState(s)&&s.actors[aid].travel?{allowed:false,reserve:null,maxPerDay:0,available:0}:waterAccess(s,s.actors[aid]),locality:projectLocality(s,aid),society:projectSociety(integrated&&!integratedState(s)?admissionsView(s):s,aid),progression:projectProgression(s,aid),enterprise:projectEnterprise(s,aid),technique:projectTechnique(s,aid),gathering:projectGather(s,aid),genre:projectGenre(s,aid),...(integrated||integratedState(s)?{admissions:projectAdmissions(s,aid),socialContinuity:projectSocialContinuity(s,aid),logistics:projectLogistics(s,aid),governance:projectGovernance(s,aid)}:{}),pending:p?{...(integrated?{requestId:p.requestId}:{}),action:clone(p.action),startDay:p.startDay,dueDay:p.dueDay,...(p.action.kind==='routine'?{completedSteps:p.steps.length,completedReceipts:clone(p.steps),current:clone(p.current.action)}:{})}:null,recentOutcomes:clone(st.outcomes[slot].filter(o=>o.actor===aid).slice(-20)),...(dynasty?{dynasty:line}:{})};
+ return {revision:st.revision,day:s.day,year:Math.floor(s.day/365),needsDecision:s.actors[aid].alive&&!p,world:integratedState(s)?projectLogisticsWorld(s,aid):projectWorld(s,aid),communalWater:integratedState(s)&&s.actors[aid].travel?{allowed:false,reserve:null,maxPerDay:0,available:0}:waterAccess(s,s.actors[aid]),locality:projectLocality(s,aid),society:projectSociety(integrated&&!integratedState(s)?admissionsView(shadow):shadow,aid),progression:projectProgression(s,aid),enterprise:projectEnterprise(s,aid),technique:projectTechnique(s,aid),gathering:projectGather(s,aid),genre:projectGenre(s,aid),...(integrated||integratedState(s)?{admissions:projectAdmissions(s,aid),socialContinuity:projectSocialContinuity(s,aid),logistics:projectLogistics(s,aid),governance:projectGovernance(s,aid)}:{}),pending:p?{...(integrated?{requestId:p.requestId}:{}),action:clone(p.action),startDay:p.startDay,dueDay:p.dueDay,...(p.action.kind==='routine'?{completedSteps:p.steps.length,completedReceipts:clone(p.steps),current:clone(p.current.action)}:{})}:null,recentOutcomes:clone(st.outcomes[slot].filter(o=>o.actor===aid).slice(-20)),...(dynasty?{dynasty:line}:{})};
 }
 function pendingValid(p,aid,day){if(p===null)return true;if(p?.actor!==aid||(!validAction(p.action)||isLineageAction(p.action))||!integer(p.startDay,0,day)||!integer(p.dueDay,day+1))return false;if(p.action.kind!=='routine')return true;return Array.isArray(p.steps)&&p.steps.length<p.action.repeat&&p.current?.actor===aid&&eq(p.current.action,p.action.step)&&p.current.dueDay===p.dueDay&&integer(p.current.startDay,p.startDay,day)&&integer(p.current.duration,1,36500);}
 /** Validate new lineage records against actual authorized requests, ownership
@@ -178,18 +184,18 @@ function validDynastyJournal(st){
   for(const slot of IDs){
    for(const o of st.outcomes[slot]){
     const r=sources.get(o.requestId);if(!r||outcomes.has(o.requestId))return false;
-    const expectedSlot=r.actionSchema===8?r.slot:r.actor,expectedActor=r.action.kind==='continue-lineage'?r.action.target:r.actor;
+    const expectedSlot=recordHasDynasty(r)?r.slot:r.actor,expectedActor=r.action.kind==='continue-lineage'?r.action.target:r.actor;
     if(expectedSlot!==slot||o.actor!==expectedActor)return false;outcomes.set(o.requestId,o);
-    if(r.actionSchema===8&&(o.kind!==r.action.kind||o.startDay!==r.receipt.queued.startDay||!integer(o.endDay,o.startDay,st.world.day)||typeof o.ok!=='boolean'||o.ok&&!rec(o.result)))return false;
+    if(recordHasDynasty(r)&&(o.kind!==r.action.kind||o.startDay!==r.receipt.queued.startDay||!integer(o.endDay,o.startDay,st.world.day)||typeof o.ok!=='boolean'||o.ok&&!rec(o.result)))return false;
    }
    const p=st.pending[slot];if(p){
-    const r=sources.get(p.requestId);if(!r||r.actionSchema!==8||r.slot!==slot||r.actor!==p.actor||!eq(r.action,p.action)||r.receipt.queued.startDay!==p.startDay||pendingById.has(p.requestId)||outcomes.has(p.requestId))return false;
+    const r=sources.get(p.requestId);if(!r||!recordHasDynasty(r)||r.slot!==slot||r.actor!==p.actor||!eq(r.action,p.action)||r.receipt.queued.startDay!==p.startDay||pendingById.has(p.requestId)||outcomes.has(p.requestId))return false;
     pendingById.set(p.requestId,p);
    }
   }
   let lastDay=0;
   for(const r of st.journal){
-   if(r.actionSchema!==8)continue;
+   if(!recordHasDynasty(r))continue;
    const a=r.action,receipt=r.receipt,q=receipt?.queued,meta=isLineageAction(a),own=receipt?.completedOwn,out=outcomes.get(r.requestId),pending=pendingById.get(r.requestId);
    if(!IDs.includes(r.slot)||!keys(receipt,['actor','slot','revision','day','queued','completedOwn'])||receipt.actor!==r.actor||receipt.slot!==r.slot||receipt.revision!==r.expectedRevision+1||
     !integer(receipt.day,lastDay,st.world.day)||!rec(q)||q.kind!==a.kind||!integer(q.startDay,0,receipt.day)||!integer(q.duration,meta?0:1,meta?0:36500)||
@@ -208,31 +214,78 @@ function validDynastyJournal(st){
   return true;
  }catch{return false;}
 }
+/** Structural source consistency for the livelihood ledger. Hashes are not
+ * authentication against a database owner; no orphan custody can present itself
+ * as a witnessed decision. Recovery is never a routine child. */
+function validLivelihoodJournal(st){
+ if(!livelihoodEnabled(st.world))return true;
+ try{
+  const sources=new Map(),outcomes=new Map(),pending=new Map();
+  for(const r of st.journal){if(sources.has(r.requestId))return false;sources.set(r.requestId,r);}
+  for(const slot of IDs){
+   for(const o of st.outcomes[slot]){
+    const r=sources.get(o.requestId),actualSlot=recordHasDynasty(r)?r.slot:r?.actor,actualActor=r?.action.kind==='continue-lineage'?r.action.target:r?.actor;
+    if(!r||actualSlot!==slot||actualActor!==o.actor||r.action.kind!==o.kind||outcomes.has(o.requestId)||!integer(o.endDay,0,st.world.day))return false;
+    if(recordHasLivelihood(r)&&(o.startDay!==r.receipt?.queued?.startDay||!integer(o.endDay,o.startDay,st.world.day)||typeof o.ok!=='boolean'||o.ok&&!rec(o.result)))return false;
+    outcomes.set(o.requestId,o);
+   }
+   const p=st.pending[slot];if(p){
+    const r=sources.get(p.requestId);
+    if(!r||!recordHasLivelihood(r)||(recordHasDynasty(r)?r.slot:r.actor)!==slot||r.actor!==p.actor||!eq(r.action,p.action)||r.receipt?.queued?.startDay!==p.startDay||pending.has(p.requestId)||outcomes.has(p.requestId))return false;
+    pending.set(p.requestId,p);
+   }
+  }
+  const z=st.world.society.sectRecovery??{runs:{},authorizations:{}},usedRuns=new Set(),usedAuth=new Set();let lastDay=0;
+  for(const r of st.journal){
+   if(!recordHasLivelihood(r))continue;
+   const a=r.action,receipt=r.receipt,q=receipt?.queued,meta=isLineageAction(a),own=receipt?.completedOwn,out=outcomes.get(r.requestId),p=pending.get(r.requestId);
+   if(!integer(receipt?.day,lastDay,st.world.day)||!rec(q)||!integer(q.startDay,0,receipt.day)||!integer(q.duration,meta?0:1,meta?0:36500)||!keys(q,a.kind==='routine'?['kind','duration','startDay','plannedSteps','estimatedMaxDays']:['kind','duration','startDay'])||!Array.isArray(own)||own.length>1||!!out===!!p||own.length===1&&(!out||!eq(own[0],out)))return false;
+   lastDay=receipt.day;
+   if(a.kind==='sect-recovery'){
+    const key=JSON.stringify(r.requestId),run=z.runs[key],v=out?.result;
+    if(q.duration!==a.days)return false;
+    if(run){
+     if(run.actor!==r.actor||run.startDay!==q.startDay||run.duration!==q.duration||run.authorization!==(a.authorization??null)||!!run.authorization!==(run.decision==='explicit-player')||(run.decision==='self-authority')!==(run.actor===run.leader)||run.closed!==!!out||run.lastDay>st.world.day)return false;
+     if(out&&(!out.ok||!['sect-recovered','sect-recovery-partial'].includes(v?.type)||v.sect!==run.sect||v.leader!==run.leader||v.days!==run.days||v.plannedDays!==run.duration||v.treasurySpend!==run.spentCoin||v.studyCreditChange!==0||!eq(v.provided,run.provided)||!eq(v.purchased,run.purchased)||out.endDay<run.lastDay||v.type==='sect-recovered'&&(run.days!==run.duration||v.reason!==null)))return false;
+     if(p&&(p.duration!==run.duration||p.prepared?.sect!==run.sect||p.prepared?.site!==run.site||p.prepared?.leader!==run.leader||p.dueDay!==q.startDay+q.duration))return false;
+     usedRuns.add(key);
+    }else if(out?.ok&&(!v||v.type!=='sect-recovery-partial'||v.days!==0||v.plannedDays!==a.days||v.treasurySpend!==0||v.studyCreditChange!==0||!eq(v.provided,{food:0,water:0})||!eq(v.purchased,{food:0,water:0})))return false;
+   }
+   if(a.kind==='authorize-sect-recovery'&&out?.ok){
+    const v=out.result,o=z.authorizations[v?.authorization];
+    if(q.duration!==1||v?.type!=='recovery-authorized'||!o||usedAuth.has(o.id)||o.leader!==r.actor||o.actor!==a.target||o.maxDays!==a.days||o.issuedAt!==out.endDay||o.expires!==v.expires||o.expires!==o.issuedAt+7||v.actor!==a.target||v.days!==a.days)return false;
+    usedAuth.add(o.id);
+   }
+  }
+  return usedRuns.size===Object.keys(z.runs).length&&usedAuth.size===Object.keys(z.authorizations).length&&(z.sequence??0)===usedAuth.size&&Object.keys(z.authorizations).every(k=>/^recovery-authorization-[1-9][0-9]*$/.test(k)&&integer(Number(k.slice('recovery-authorization-'.length)),1,usedAuth.size));
+ }catch{return false;}
+}
 function validState(st){
- if(!rec(st)||st.version!==4||!integer(st.revision)||!integer(st.prologueYears,0,100)||!Array.isArray(st.journal)||st.revision!==st.journal.length||validateWorld(st.world)!==true||validateLocality(st.world)!==true||validateSociety(st.world)!==true||validateProgression(st.world)!==true||validateEnterprise(st.world)!==true||validateTechnique(st.world)!==true||validateGather(st.world)!==true||validateGenre(st.world)!==true||validateAdmissions(st.world)!==true||validateSocialContinuity(st.world)!==true||validateLogistics(st.world)!==true||validateGovernance(st.world)!==true||validateControlSlots(st.world,st.revision)!==true||!validDynastyJournal(st))return false;
+ if(!rec(st)||st.version!==4||!integer(st.revision)||!integer(st.prologueYears,0,100)||!Array.isArray(st.journal)||st.revision!==st.journal.length||validateWorld(st.world)!==true||validateLocality(st.world)!==true||validateSociety(st.world)!==true||validateProgression(st.world)!==true||validateEnterprise(st.world)!==true||validateTechnique(st.world)!==true||validateGather(st.world)!==true||validateGenre(st.world)!==true||validateAdmissions(st.world)!==true||validateSocialContinuity(st.world)!==true||validateLogistics(st.world)!==true||validateGovernance(st.world)!==true||validateControlSlots(st.world,st.revision)!==true||!validDynastyJournal(st)||!validLivelihoodJournal(st))return false;
  return IDs.every(k=>{const aid=actorForSlot(st.world,k);return st.world.actors[aid]&&Array.isArray(st.outcomes[k])&&pendingValid(st.pending[k],aid,st.world.day);});
 }
 function check(st){
  if(!validState(st)||digest(st)!==st.stateHash||typeof st.initialHash!=='string')throw Error('Invalid save.');
- let previous=st.initialHash;const seen=new Set(),active=Object.fromEntries(IDs.map(k=>[k,k])),lineage=st.world.controlSlots,historyPositions={p:1,q:1},retired={p:false,q:false};
+ let previous=st.initialHash,featureSeen=false;const seen=new Set(),active=Object.fromEntries(IDs.map(k=>[k,k])),lineage=st.world.controlSlots,historyPositions={p:1,q:1},retired={p:false,q:false};
  for(const [i,r]of st.journal.entries()){
-  const {recordHash,...body}=r;const slot=r.actionSchema===8?r.slot:r.actor;
-  if(!IDs.includes(slot)||retired[slot]||r.actor!==active[slot]||r.actionSchema===8&&(!lineage||i<lineage.adoptedRevision)||r.actionSchema!==8&&lineage&&i>=lineage.adoptedRevision||r.expectedRevision!==i||r.previousHash!==previous||!str(r.requestId)||seen.has(r.requestId)||!validRecordedAction(r)||hash(body)!==recordHash)throw Error('Invalid journal.');
+  const {recordHash,...body}=r;if(featureSeen&&!recordHasLivelihood(r))throw Error('Livelihood ruleset downgraded in journal.');if(recordHasLivelihood(r)){const receipt=r.receipt,q=receipt?.queued,adoptedAt=st.world.society.livelihoodPolicy?.adoptedAt;if(!livelihoodEnabled(st.world)||!integer(q?.startDay,adoptedAt,st.world.day)||(!featureSeen&&i>0&&q.startDay!==adoptedAt)||receipt.actor!==r.actor||receipt.revision!==i+1||q.kind!==r.action.kind||!integer(receipt.day,q.startDay,st.world.day)||!Array.isArray(receipt.completedOwn)||receipt.completedOwn.some(o=>o.actor!==r.actor&&!isLineageAction(r.action))||!recordHasDynasty(r)&&(!keys(receipt,['actor','revision','day','queued','completedOwn'])||!integer(q.duration,1,36500)))throw Error('Invalid livelihood activation boundary or receipt.');featureSeen=true;}const slot=recordHasDynasty(r)?r.slot:r.actor;
+  if(!IDs.includes(slot)||retired[slot]||r.actor!==active[slot]||recordHasDynasty(r)&&(!lineage||i<lineage.adoptedRevision)||!recordHasDynasty(r)&&lineage&&i>=lineage.adoptedRevision||r.expectedRevision!==i||r.previousHash!==previous||!str(r.requestId)||seen.has(r.requestId)||!validRecordedAction(r)||hash(body)!==recordHash)throw Error('Invalid journal.');
   if(r.action.kind==='continue-lineage'){
-   const next=lineage?.slots[slot].history[historyPositions[slot]++];if(r.actionSchema!==8||!next||next.actor!==r.action.target||next.previous!==r.actor||next.revision!==i+1||next.day!==r.receipt.day||r.receipt.completedOwn?.[0]?.result?.type!=='lineage-continued')throw Error('Invalid lineage transition.');
+   const next=lineage?.slots[slot].history[historyPositions[slot]++];if(!recordHasDynasty(r)||!next||next.actor!==r.action.target||next.previous!==r.actor||next.revision!==i+1||next.day!==r.receipt.day||r.receipt.completedOwn?.[0]?.result?.type!=='lineage-continued')throw Error('Invalid lineage transition.');
    active[slot]=next.actor;
   }else if(r.action.kind==='retire-lineage'){
    const end=lineage?.slots[slot].retired,out=r.receipt.completedOwn?.[0]?.result;
-   if(r.actionSchema!==8||!end||end.actor!==r.actor||end.revision!==i+1||end.day!==out?.retiredAt||out.type!=='lineage-retired'||r.receipt.queued?.startDay!==end.day||r.receipt.queued.duration!==0||r.receipt.day<end.day)throw Error('Invalid lineage retirement.');
+   if(!recordHasDynasty(r)||!end||end.actor!==r.actor||end.revision!==i+1||end.day!==out?.retiredAt||out.type!=='lineage-retired'||r.receipt.queued?.startDay!==end.day||r.receipt.queued.duration!==0||r.receipt.day<end.day)throw Error('Invalid lineage retirement.');
    retired[slot]=true;
   }
   previous=recordHash;seen.add(r.requestId);
  }
  if(lineage&&IDs.some(k=>lineage.slots[k].actor!==active[k]||lineage.slots[k].history.length!==historyPositions[k]||!!lineage.slots[k].retired!==retired[k]))throw Error('Invalid lineage history.');
+ if(featureSeen!==livelihoodEnabled(st.world)&&st.journal.length)throw Error('Livelihood activation missing or unrecorded.');
  if(st.journal.length&&st.journal.at(-1).stateHash!==st.stateHash)throw Error('Final state mismatch.');
 }
 export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prologueYears=16,genre,ruleset='v6'}={}){
- if(!['v6','integrated','dynasty'].includes(ruleset))throw Error('Unknown ruleset');
+ if(!['v6','integrated','dynasty','integrated-livelihood-v1','dynasty-livelihood-v1'].includes(ruleset))throw Error('Unknown ruleset');
  let st;
  // Canonical string input has no caller-owned mutable aliases. Validate it
  // like the object path, then retain its exclusively owned parsed state.
@@ -244,18 +297,19 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
  if(save){if(genre!==undefined&&save.world?.genreProfile?.id!==genre)throw Error('Genre profile is selected only at fresh genesis; cannot change an existing save.');if(save.version!==4)throw Error('Incompatible save: V4 has site-scoped custody; preserve and open older saves in their original version.');check(save);st=saveJSON===undefined?clone(save):save;}
  else{
   if(!integer(prologueYears,0,100))throw TypeError('Invalid prologue');
-  const w=world?clone(world):createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(w);initSociety(w);initProgression(w);initEnterprise(w);initTechnique(w);initGathering(w);initGenre(w,genre??w.genreProfile?.id);if(ruleset==='integrated'||ruleset==='dynasty')initIntegrated(w);if(ruleset==='dynasty')initControlSlots(w,0);
+  const w=world?clone(world):createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(w);initSociety(w);initProgression(w);initEnterprise(w);initTechnique(w);initGathering(w);initGenre(w,genre??w.genreProfile?.id);if(ruleset!=='v6')initIntegrated(w);if(['dynasty','dynasty-livelihood-v1'].includes(ruleset))initControlSlots(w,0);if(['integrated-livelihood-v1','dynasty-livelihood-v1'].includes(ruleset))initLivelihoodPolicy(w);
   if(prologueYears)advanceWorld(w,365*prologueYears,{onDay:s=>{if(integratedState(s))tickSocialContinuity(s);tickSociety(s,1,{deferLocality:true});tickProgression(s);tickEnterprise(s);tickTechnique(s);tickIntegrated(s)}});
   st={version:4,revision:0,prologueYears,world:w,pending:{p:null,q:null},outcomes:{p:[],q:[]},journal:[]};
   st.initialHash=st.stateHash=digest(st);check(st);
  }
- const dynasty=ruleset==='dynasty'||!!st.world.controlSlots,integrated=dynasty||ruleset==='integrated'||integratedState(st.world);
- function adopt(s,revision){if(integrated&&!integratedState(s))initIntegrated(s);if(dynasty&&!s.controlSlots)initControlSlots(s,revision);return s;}
- function adoptionPreview(){if((!integrated||integratedState(st.world))&&(!dynasty||st.world.controlSlots))return st;if(IDs.some(k=>st.pending[k]))return null;return {...st,world:adopt(clone(st.world),st.revision)};}
+ const dynasty=['dynasty','dynasty-livelihood-v1'].includes(ruleset)||!!st.world.controlSlots,livelihood=['integrated-livelihood-v1','dynasty-livelihood-v1'].includes(ruleset)||livelihoodEnabled(st.world),integrated=dynasty||livelihood||ruleset==='integrated'||integratedState(st.world);
+ function adopt(s,revision){if(integrated&&!integratedState(s))initIntegrated(s);if(dynasty&&!s.controlSlots)initControlSlots(s,revision);if(livelihood&&!livelihoodEnabled(s))initLivelihoodPolicy(s);return s;}
+ function adoptionPreview(){if((!integrated||integratedState(st.world))&&(!dynasty||st.world.controlSlots)&&(!livelihood||livelihoodEnabled(st.world)))return st;if(IDs.some(k=>st.pending[k]))return null;return {...st,world:adopt(clone(st.world),st.revision)};}
+ function recordFields(slot){return dynasty&&livelihood?{actionSchema:13,slot,rulesetFeatures:{dynasty:1,livelihood:1}}:dynasty?{actionSchema:8,slot}:livelihood?{actionSchema:9,rulesetFeatures:{livelihood:1}}:{actionSchema:integrated?7:6};}
  const index=new Map(st.journal.map(r=>[r.requestId,r]));
  function currentActor(slot){if(!IDs.includes(slot))throw Error('Unknown protagonist slot.');return actorForSlot(st.world,slot);}
  function ownsRecord(record,slot,aid,includeTransition=false){
-  if(record?.actionSchema===8)return record.slot===slot&&(record.actor===aid||includeTransition&&record.action.kind==='continue-lineage'&&record.action.target===aid);
+  if(recordHasDynasty(record))return record.slot===slot&&(record.actor===aid||includeTransition&&record.action.kind==='continue-lineage'&&record.action.target===aid);
   return record?.actor===aid&&aid===slot;
  }
  function lastCommitted(slot){
@@ -292,17 +346,17 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
   }
   function commit(d,r,receipt){d.stateHash=digest(d);r.stateHash=d.stateHash;r.recordHash=hash(r);d.journal.push(r);
    if(!validState(d))return fail('Uncommitted invalid state.');
-   let observation;try{observation=projection(d,slot,integrated,dynasty);}catch(e){return fail('Uncommitted projection: '+e.message);}
+   let observation;try{observation=projection(d,slot,integrated,dynasty,livelihood);}catch(e){return fail('Uncommitted projection: '+e.message);}
    st=d;index.set(r.requestId,r);return {ok:true,receipt:clone(receipt),observation};
   }
   return {
-   view:()=>projection(st,slot,integrated,dynasty),
+   view:()=>projection(st,slot,integrated,dynasty,livelihood),
    preview:x=>{if(st.pending[slot])return fail('Task already queued.');const shadow=adoptionPreview();return shadow?clone(evaluate(shadow,x)):fail('Migração exige ambas trajetórias sem tarefas antigas pendentes.')},
    submit:(x,rev,requestId)=>{
     if(!str(requestId)||requestId.startsWith('#routine:')||!validAction(x))return fail('Invalid request/action.');
     const aid=current(),prior=index.get(requestId);
     if(prior){
-     const sameActor=prior.actor===aid,ownTransition=prior.actionSchema===8&&prior.slot===slot&&prior.action.kind==='continue-lineage'&&prior.action.target===aid;
+     const sameActor=prior.actor===aid,ownTransition=recordHasDynasty(prior)&&prior.slot===slot&&prior.action.kind==='continue-lineage'&&prior.action.target===aid;
      if(!(sameActor||ownTransition)||prior.expectedRevision!==rev||!eq(prior.action,x))return fail('Conflicting request ID.');
      return {ok:true,replayed:true,receipt:clone(prior.receipt)};
     }
@@ -319,7 +373,7 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
      try{advancePending(d);reconcileLocality(s);}catch(e){return fail('Uncommitted continuation: '+e.message);}
      d.revision++;const entry={actor:aid,requestId,kind:x.kind,startDay:day,endDay:day,...outcome};d.outcomes[slot].push(entry);
      const receipt={actor:aid,slot,revision:d.revision,day:s.day,queued:{kind:x.kind,duration:0,startDay:day},completedOwn:[entry]};
-     return commit(d,{actionSchema:8,slot,actor:aid,requestId,expectedRevision:rev,action:clone(x),receipt:clone(receipt),previousHash:journal.at(-1)?.recordHash??d.initialHash},receipt);
+     return commit(d,{...recordFields(slot),actor:aid,requestId,expectedRevision:rev,action:clone(x),receipt:clone(receipt),previousHash:journal.at(-1)?.recordHash??d.initialHash},receipt);
     }
     if(x.kind==='continue-lineage'){
      const outcome=adoptSuccessor(s,slot,x.target,d.revision+1,d.pending);if(!outcome.ok)return outcome;
@@ -327,7 +381,7 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
      // change, and the successor's own prior inventory/skills/title stay intact.
      d.revision++;const entry={actor:x.target,requestId,kind:x.kind,startDay:s.day,endDay:s.day,...outcome};d.outcomes[slot].push(entry);
      const receipt={actor:aid,slot,revision:d.revision,day:s.day,queued:{kind:x.kind,duration:0,startDay:s.day},completedOwn:[entry]};
-     return commit(d,{actionSchema:8,slot,actor:aid,requestId,expectedRevision:rev,action:clone(x),receipt:clone(receipt),previousHash:journal.at(-1)?.recordHash??d.initialHash},receipt);
+     return commit(d,{...recordFields(slot),actor:aid,requestId,expectedRevision:rev,action:clone(x),receipt:clone(receipt),previousHash:journal.at(-1)?.recordHash??d.initialHash},receipt);
     }
     const t={actor:aid,requestId,action:clone(x),prepared:clone(pre),startDay:s.day,dueDay:s.day+pre.duration,duration:pre.duration};
     d.pending[slot]=t;if(x.kind==='routine'){t.steps=[];t.current=routineStage(t,pre.step,s.day);t.dueDay=t.current.dueDay;}
@@ -335,7 +389,7 @@ export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prol
     let completed;try{if(x.kind==='travel'&&pre.gatePassage)beginLogisticsTravel(s,aid,pre);completed=advancePending(d);reconcileLocality(s);}catch(e){return fail('Uncommitted transition: '+e.message);}
     d.revision++;
     const receipt={actor:aid,...(dynasty?{slot}:{}),revision:d.revision,day:s.day,queued:{kind:x.kind,duration:t.duration,startDay:t.startDay,...(x.kind==='routine'?{plannedSteps:x.repeat,estimatedMaxDays:pre.estimatedMaxDays}: {})},completedOwn:completed.filter(c=>c.actor===aid)};
-    return commit(d,{actionSchema:dynasty?8:integrated?7:6,...(dynasty?{slot}:{}),actor:aid,requestId,expectedRevision:rev,action:clone(x),receipt:clone(receipt),previousHash:journal.at(-1)?.recordHash??d.initialHash},receipt);
+    return commit(d,{...recordFields(slot),actor:aid,requestId,expectedRevision:rev,action:clone(x),receipt:clone(receipt),previousHash:journal.at(-1)?.recordHash??d.initialHash},receipt);
    }
   }
  }

@@ -38,7 +38,7 @@ export function sequenceParts(text){
  if(parts.length===1||parts.some(x=>!x.trim()))return null;
  return parts.map(x=>x.trim());
 }
-const refFields=new Set(['target','mentor','to','student','sponsor','institution','application','seat','offer','workshop','branch','charter','gate','contract','method','research','deposit','heir','estate','memory','household','gestation','former','child','caretaker','worker','job','compact','region']);
+const refFields=new Set(['target','mentor','to','student','sponsor','institution','application','seat','offer','workshop','branch','charter','gate','contract','method','research','deposit','heir','estate','memory','household','gestation','former','child','caretaker','worker','job','compact','region','authorization']);
 const identityFields=new Set(['id',...refFields,'leader','teacher','examiner','site','toSite','fromSite','name']);
 const idLike=s=>typeof s==='string'&&/^[\w.:-]{1,128}$/u.test(s);
 /** All referenced IDs must already appear in the actor's projected data.
