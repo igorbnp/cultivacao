@@ -53,6 +53,19 @@ export function strongClanAllows(v,x,pre=null){
  }
  return true;
 }
+// A genuinely unanswered local offer may receive one fresh invitation.
+ // Use the passage of public world time, never another actor's private agenda.
+export const AUDIENCE_RENEWAL_COOLDOWN_DAYS=21;
+export function canRequestAudience(v,incident,host,acceptedCount){
+ const actor=v.world?.actor?.id,site=local(v),day=v.day;
+ if(!actor||!site||!incident?.id||incident.site!==site||incident.visitor!==actor||!['admitted','admitted-after-mediation','monitored'].includes(incident.status)||!Number.isSafeInteger(acceptedCount)||acceptedCount<0)return false;
+ const rows=list(v.geopolitics?.audiences).filter(o=>o.incident===incident.id&&o.site===site&&o.visitor===actor&&o.host===host);
+ const count=Math.max(acceptedCount,rows.length);
+ if(count===0)return true;
+ if(count!==1||rows.length!==1)return false;
+ const o=rows[0];
+ return o.status==='expired'&&o.answeredAt===undefined&&o.receipt===undefined&&Number.isSafeInteger(o.expiresAt)&&Number.isSafeInteger(o.closedAt)&&o.closedAt>o.expiresAt&&day-o.closedAt>=AUDIENCE_RENEWAL_COOLDOWN_DAYS;
+}
 export function rankStrongClanCandidates(v,m){
  if(!strongClanLeader(v))return [];
  const a=v.world.actor,i=a.inventory,day=v.day,site=local(v),clan=v.clans,geo=v.geopolitics??{},ration=minRations(a);
@@ -111,7 +124,8 @@ export function rankStrongClanCandidates(v,m){
  }
  if(myIncident&&['admitted','admitted-after-mediation','monitored'].includes(myIncident.status)){
   for(const t of institutions.filter(t=>t.kind==='sect'&&t.id!==a.faction&&person(t.leader))){
-   if(list(geo.audiences).some(x=>x.incident===myIncident.id&&x.host===t.leader)||recent('geo-request-audience',x=>x.incident===myIncident.id&&x.target===t.leader,90))continue;
+   const acceptedCount=Object.values(m?.commits??{}).filter(c=>c.day<=day&&c.action?.kind==='geo-request-audience'&&c.action.incident===myIncident.id&&c.action.target===t.leader).length;
+   if(!canRequestAudience(v,myIncident,t.leader,acceptedCount))continue;
    const mkt=v.society?.opportunities?.market?.prices,price=num(mkt?.food)+num(mkt?.water),qty=price?Math.min(20,Math.floor(Math.max(0,i.coin-100)/price)):0;
    if(qty>=5)add({kind:'geo-request-audience',incident:myIncident.id,target:t.leader,coin:qty*price,food:qty,water:qty,term:30},2080,'proposta diplomática','Oferecer troca real e compromisso local sujeito a consentimento; não presumir estoque do anfitrião.');
   }
