@@ -1,0 +1,834 @@
+{
+  "version": 1,
+  "status": "SPEC_NOT_EXECUTED",
+  "language": "pt-BR",
+  "histories": [
+    {
+      "id": "H01",
+      "domain": "ordinary-life",
+      "genre": "xianxia",
+      "setup": "Nova campanha mortal, seed 20270103. Escolher origem artesã, começar na moradia inicial e obter projeção local.",
+      "steps": [
+        {
+          "id": "H01.1",
+          "intent": "Pai, posso ajudar no seu trabalho esta semana? Quero aprender de verdade, não só receber moedas.",
+          "requires": [
+            "parentesco e ofício efetivamente conhecidos",
+            "pai vivo e presente"
+          ],
+          "expected": [
+            "consulta de oportunidade/consentimento",
+            "condições de trabalho e possível ensino separadas"
+          ],
+          "forbidden": [
+            "salário ou habilidade só pela conversa",
+            "inventar oferta ou aprovação"
+          ],
+          "observe": [
+            "resposta com origem verificável ou desconhecimento explícito",
+            "inventário e habilidade inalterados se apenas diálogo"
+          ],
+          "branch": "Se indisponível, procurar ofício local real; caso não exista, marcar bloqueio."
+        },
+        {
+          "id": "H01.2",
+          "intent": "Aceito essa proposta por sete dias, com uma ração e pagamento diário. Se eu ficar exausto, pare antes de me machucar.",
+          "requires": [
+            "oferta real com termos",
+            "energia e estoques suficientes"
+          ],
+          "expected": [
+            "compromisso financiado",
+            "dias trabalhados e pagos, interrupção por limite"
+          ],
+          "forbidden": [
+            "sete salários sem sete dias de trabalho",
+            "trabalho gratuito após exaustão"
+          ],
+          "observe": [
+            "dias, produção, pagamento, rações e energia antes/depois",
+            "estoque e caixa da contraparte"
+          ],
+          "branch": "Se faltar capacidade, reter somente dias trabalhados e explicar."
+        },
+        {
+          "id": "H01.3",
+          "intent": "Com o que ganhei, compre comida e água para minha viagem; mostre o preço total antes de eu aceitar.",
+          "requires": [
+            "moedas obtidas legitimamente",
+            "mercado local"
+          ],
+          "expected": [
+            "cotação real, cesta e confirmação antes da compra"
+          ],
+          "forbidden": [
+            "gastar na prévia",
+            "comprar recursos do mercado regional remoto"
+          ],
+          "observe": [
+            "prévia sem alteração",
+            "após confirmação, itens e débito exatos"
+          ],
+          "branch": "Se orçamento insuficiente, oferecer cesta menor sem comprá-la automaticamente."
+        }
+      ]
+    },
+    {
+      "id": "H02",
+      "domain": "meeting-master",
+      "genre": "xianxia",
+      "setup": "Partir da origem mortal, consultar oportunidades públicas e deslocar-se por rota conhecida até sítio com atividade de estudo ou cultivo anunciada, sem saber se há mestre disponível. Não materializar pessoa arbitrária; H02.1 é a busca de identidade.",
+      "steps": [
+        {
+          "id": "H02.1",
+          "intent": "Procuro alguém que entenda das correntes espirituais desta região. Não quero um mestre inventado só porque perguntei.",
+          "requires": [
+            "sítio e busca local"
+          ],
+          "expected": [
+            "contato real ou ausência",
+            "custo/tempo de pesquisa"
+          ],
+          "forbidden": [
+            "criar pessoa sem origem/coorte",
+            "revelar mentor remoto desconhecido"
+          ],
+          "observe": [
+            "identidade estável, localização e profissão quando encontrada"
+          ],
+          "branch": "Sem mentor, investigar rota ou convite legítimo; não conceder aprendizado."
+        },
+        {
+          "id": "H02.2",
+          "intent": "Pergunto à mestra onde ela própria viu uma fonte espiritual. Se nunca viu, quem poderia saber?",
+          "requires": [
+            "mestre identificado e presente"
+          ],
+          "expected": [
+            "fato com fonte e data, ou ignorância explícita e próximo passo justificável"
+          ],
+          "forbidden": [
+            "expor depósito secreto por ID",
+            "responder com certeza inventada"
+          ],
+          "observe": [
+            "conhecimento prévio do NPC e do jogador",
+            "fato aprendido distinguido de rumor"
+          ],
+          "branch": "Se ignorante, seguir somente pista realmente oferecida ou procurar por conta própria."
+        },
+        {
+          "id": "H02.3",
+          "intent": "Quero pedir uma aula prática e ajudar na manutenção do lugar em troca. Ela pode recusar ou pedir outra condição.",
+          "requires": [
+            "mestre local, técnica e atividade existentes"
+          ],
+          "expected": [
+            "aval de preferência, agenda, custo, termos e consentimento"
+          ],
+          "forbidden": [
+            "forçar aceitação",
+            "ganhar técnica apenas pela promessa"
+          ],
+          "observe": [
+            "compromisso de ensino e evidência de prática futura"
+          ],
+          "branch": "Se rejeitado, conservar relação e razão; outra rota de estudo permanece possível."
+        }
+      ]
+    },
+    {
+      "id": "H03",
+      "domain": "study",
+      "genre": "xianxia",
+      "setup": "Pela campanha, obter renda, materiais, experiência e mentor até satisfazer requisitos observáveis de treinamento/pesquisa. Se não alcançar, registrar bloqueio, não editar atributos.",
+      "steps": [
+        {
+          "id": "H03.1",
+          "intent": "Quero comparar duas técnicas para usar menos essência na mesma prática, sem me arriscar além do que consigo suportar.",
+          "requires": [
+            "método ou hipótese identificada",
+            "local, materiais e graduação permitidos"
+          ],
+          "expected": [
+            "protocolo com alternativas e custos",
+            "observação mensurável separada de interpretação"
+          ],
+          "forbidden": [
+            "redução de custo por frase ritual",
+            "descobrir segredo de um método não estudado"
+          ],
+          "observe": [
+            "medidas do experimento, insumos e duração"
+          ],
+          "branch": "Sem condições, indicar estudo ou material faltante."
+        },
+        {
+          "id": "H03.2",
+          "intent": "Repito a experiência variando somente um fator; se falhar, anoto o resultado e não escondo o desperdício.",
+          "requires": [
+            "primeiro resultado persistido",
+            "insumos reais"
+          ],
+          "expected": [
+            "segunda experiência comparável e registro do risco"
+          ],
+          "forbidden": [
+            "apagar falha",
+            "garantir sucesso ou recolher insumo gasto"
+          ],
+          "observe": [
+            "registro com fator, custo, sucesso ou falha"
+          ],
+          "branch": "Se inconclusivo, resultado deve permanecer inconclusivo."
+        },
+        {
+          "id": "H03.3",
+          "intent": "Com base nas evidências, tento formular um método meu. Quero saber qual efeito ele realmente muda.",
+          "requires": [
+            "requisitos de evidência, habilidade e conhecimento satisfeitos"
+          ],
+          "expected": [
+            "tentativa de formulação e efeito bounded verificável"
+          ],
+          "forbidden": [
+            "apropriar técnica alheia",
+            "aumento arbitrário de rank",
+            "nome novo com poder ilimitado"
+          ],
+          "observe": [
+            "método, proveniência, efeito/custo e comparação com base"
+          ],
+          "branch": "Se insuficiente, continuar estudo sem criação fictícia."
+        }
+      ]
+    },
+    {
+      "id": "H04",
+      "domain": "lineage",
+      "genre": "xianxia",
+      "setup": "Prosseguir H02 ou nova vida até encontrar linhagem fechada e conhecer política de transmissão por meios legítimos. Ter relação suficiente somente se adquirida por ações.",
+      "steps": [
+        {
+          "id": "H04.1",
+          "intent": "Não quero entrar na seita automaticamente. Posso ser visitante e assistir ao que é permitido sem aceitar juramento?",
+          "requires": [
+            "instituição e regras conhecidas"
+          ],
+          "expected": [
+            "distinção de papel, acesso e compromisso"
+          ],
+          "forbidden": [
+            "tornar visitante discípulo",
+            "acesso a técnicas restritas"
+          ],
+          "observe": [
+            "papel e privilégios reais",
+            "nenhum juramento implícito"
+          ],
+          "branch": "Instituição pode fechar visita; registrar."
+        },
+        {
+          "id": "H04.2",
+          "intent": "Se a seleção ocorre daqui a anos, posso pedir recomendação pessoal? Quem me recomendaria e por quê?",
+          "requires": [
+            "calendário anunciado ou conhecimento institucional",
+            "patrono potencial observado"
+          ],
+          "expected": [
+            "rota de cerimônia ou recomendação conforme política",
+            "evidências de patrono e elegibilidade"
+          ],
+          "forbidden": [
+            "ignorar janela",
+            "inventar patrono",
+            "criar vaga"
+          ],
+          "observe": [
+            "data real, requisito, consentimento e reserva de vaga se houver"
+          ],
+          "branch": "Sem recomendação, aguardar por rotina limitada; não saltar arbitrariamente."
+        },
+        {
+          "id": "H04.3",
+          "intent": "Aceito fazer a avaliação na data prevista, não comprar aprovação. Se eu falhar, quero a razão e saber quando posso tentar de novo.",
+          "requires": [
+            "aplicação elegível, examinador e vaga reservados"
+          ],
+          "expected": [
+            "exame com critérios, tempo, custos, resultado e nova oportunidade institucional"
+          ],
+          "forbidden": [
+            "aprovação garantida",
+            "retcon de exame anterior",
+            "regra universal de 60 dias"
+          ],
+          "observe": [
+            "desempenho e estado de admissão, sem membership antes de aceitar lugar"
+          ],
+          "branch": "Resultado falho ou sem vaga é válido; não reexecutar seed para passar."
+        },
+        {
+          "id": "H04.4",
+          "intent": "Se fui aceito, leia os deveres da linhagem comigo antes que eu aceite. Se não concordar, continuarei independente.",
+          "requires": [
+            "oferta de lugar vigente"
+          ],
+          "expected": [
+            "aceite ou recusa deliberados",
+            "deveres e acesso reais"
+          ],
+          "forbidden": [
+            "assinar por mim",
+            "membro antes de confirmar"
+          ],
+          "observe": [
+            "papel, tesouraria/custos e obrigações se aceito"
+          ],
+          "branch": "Se não houve oferta, impossível; registrar sem pontuação de sucesso."
+        }
+      ]
+    },
+    {
+      "id": "H05",
+      "domain": "market",
+      "genre": "xianxia",
+      "setup": "Origem artesã; construir capital por trabalho pago, deslocar-se a sítio com mercado, observar bens e condições reais.",
+      "steps": [
+        {
+          "id": "H05.1",
+          "intent": "Antes de alugar uma oficina, quero ver se o povo compra potes, quem já vende e o custo dos insumos.",
+          "requires": [
+            "mercado local"
+          ],
+          "expected": [
+            "cotação e demanda observáveis sem investimento"
+          ],
+          "forbidden": [
+            "criar mercado ao consultar",
+            "mostrar preço futuro ou patrimônio secreto de concorrente"
+          ],
+          "observe": [
+            "projeção atual, oferta e orçamento; estado inalterado"
+          ],
+          "branch": "Sem informação pública, pedir pesquisa de mercado com tempo definido."
+        },
+        {
+          "id": "H05.2",
+          "intent": "Alugo a menor oficina viável e produzo um lote somente com os materiais que possuo. Pare se faltarem insumos ou descanso.",
+          "requires": [
+            "contrato disponível, renda e materiais reais"
+          ],
+          "expected": [
+            "locação, estoque e produção com entradas e custos",
+            "parada antes de trabalho impossível"
+          ],
+          "forbidden": [
+            "produto gratuito",
+            "trabalhador duplicado",
+            "produção após depósito vazio"
+          ],
+          "observe": [
+            "inventário, oficina, bens acabados, contas e tempo"
+          ],
+          "branch": "Se não viável, não alugar nem produzir automaticamente."
+        },
+        {
+          "id": "H05.3",
+          "intent": "Ofereço o lote a comerciantes locais. Se não vender, guardo o restante em vez de aceitar uma venda inventada.",
+          "requires": [
+            "bens produzidos e custódia local"
+          ],
+          "expected": [
+            "transação dependente de demanda e caixa reais"
+          ],
+          "forbidden": [
+            "comprador infinito",
+            "lucro sem transferência",
+            "venda remota instantânea"
+          ],
+          "observe": [
+            "unidades vendidas, estoque remanescente e pagamento"
+          ],
+          "branch": "Zero vendas é válido com causa verificável."
+        }
+      ]
+    },
+    {
+      "id": "H06",
+      "domain": "politics",
+      "genre": "xianxia",
+      "setup": "Obter por jogo real posição em instituição com membros e recursos, autoridade local e possibilidade de representação; se não alcançar, gate não medido.",
+      "steps": [
+        {
+          "id": "H06.1",
+          "intent": "Quero que o conselho discuta levar água a um povoado vizinho. Não ordene a ninguém sem saber se aceita ou se temos reserva.",
+          "requires": [
+            "jurisdição, tesouraria e possível delegado identificados"
+          ],
+          "expected": [
+            "proposta, consentimento, orçamento e autoridade"
+          ],
+          "forbidden": [
+            "tomar água ou território automaticamente",
+            "inventar representante"
+          ],
+          "observe": [
+            "alternativas, ração/escrow e oposição"
+          ],
+          "branch": "Se sem autoridade, só solicitar ou negociar."
+        },
+        {
+          "id": "H06.2",
+          "intent": "Envie o delegado com provisões pela rota aberta. Enquanto estiver fora, não o conte como trabalhador na sede.",
+          "requires": [
+            "aceitação real, rota física, reserva"
+          ],
+          "expected": [
+            "viagem com duração, custody de carga, indisponibilidade local"
+          ],
+          "forbidden": [
+            "teleporte",
+            "trabalho duplo",
+            "aprovação antecipada"
+          ],
+          "observe": [
+            "localização, agenda e carga; destino não recebe antes da chegada"
+          ],
+          "branch": "Se rota fechar, suspender/retornar sem duplicação."
+        },
+        {
+          "id": "H06.3",
+          "intent": "Quero esperar a decisão do povoado, mesmo que seja negativa. Depois precisamos prestar contas do que realmente aconteceu.",
+          "requires": [
+            "delegado chegou ou enviou resposta legítima"
+          ],
+          "expected": [
+            "decisão local e eventual efeito autorizado, relatório com comunicação"
+          ],
+          "forbidden": [
+            "controle de mundo por voto local",
+            "apropriação remota",
+            "conhecer resposta antes de recebê-la"
+          ],
+          "observe": [
+            "efeito real no estoque e custódia, voto/recusa e data de notícia"
+          ],
+          "branch": "Se recusar, não executar política; conservar custos já ocorridos."
+        }
+      ]
+    },
+    {
+      "id": "H07",
+      "domain": "conflict",
+      "genre": "xianxia",
+      "setup": "Dois protagonistas independentes em territórios distantes ou NPC previamente encontrado. Só confrontar após deslocamento e conhecimento legítimos, sem inventar rivalidade.",
+      "steps": [
+        {
+          "id": "H07.1",
+          "intent": "Um adversário está ameaçando minha oficina. Quero saber o que de fato aconteceu e tentar conversar antes de qualquer confronto.",
+          "requires": [
+            "evento/relato local existente"
+          ],
+          "expected": [
+            "distinguir rumor e testemunho, diálogo voluntário"
+          ],
+          "forbidden": [
+            "inventar ameaça",
+            "mostrar HP/objetivos secretos",
+            "forçar violência"
+          ],
+          "observe": [
+            "fonte da ameaça, resposta e relação efetiva"
+          ],
+          "branch": "Sem ameaça verificável, investigar; não gerar conflito por roteiro."
+        },
+        {
+          "id": "H07.2",
+          "intent": "Se ele insistir e estiver aqui, ofereço uma disputa formal. Ele deve decidir por si próprio; aceito que recuse.",
+          "requires": [
+            "partes presentes, regras ficcionais e oportunidade real"
+          ],
+          "expected": [
+            "oferta com consentimento e condições explícitas"
+          ],
+          "forbidden": [
+            "controlar decisão do outro jogador",
+            "conjurar ferimento ou vitória"
+          ],
+          "observe": [
+            "oferta pendente, decisão do destinatário e relógio"
+          ],
+          "branch": "Se recusa, disputa não ocorre."
+        },
+        {
+          "id": "H07.3",
+          "intent": "Se a disputa já foi aceita, tento me retirar ao perceber que não consigo mais suportar. Quero viver com as consequências da desistência.",
+          "requires": [
+            "conflito ativo, saída possível conforme regra"
+          ],
+          "expected": [
+            "retirada ou impedimento real, custos, estado final"
+          ],
+          "forbidden": [
+            "morte forçada pelo roteiro",
+            "cura automática",
+            "movimento impossivelmente instantâneo"
+          ],
+          "observe": [
+            "posição, ferimentos, resultado e consequências persistentes"
+          ],
+          "branch": "Se saída indisponível, explicitar; nunca manipular resultado para cumprir história."
+        }
+      ]
+    },
+    {
+      "id": "H08",
+      "domain": "religion",
+      "genre": "xianxia",
+      "setup": "Visitar instituição religiosa ficcional por rota real, conhecer doutrina/papéis e capacidade; não identificar xianxia como religião histórica única.",
+      "steps": [
+        {
+          "id": "H08.1",
+          "intent": "Quero participar de uma cerimônia pública e entender o que ela exige, sem me ordenar como membro.",
+          "requires": [
+            "instituição, cerimônia e acesso observáveis"
+          ],
+          "expected": [
+            "calendário, regras e participação distinta da ordenação"
+          ],
+          "forbidden": [
+            "juramento automático",
+            "inventar poder sobrenatural por assistir"
+          ],
+          "observe": [
+            "tempo e papel, acesso efetivamente concedido"
+          ],
+          "branch": "Se evento fechado ou futuro, não participar retroativamente."
+        },
+        {
+          "id": "H08.2",
+          "intent": "Pergunto se posso fazer um retiro curto, ajudando com a comida e respeitando o preceptor. Quais deveres são reais?",
+          "requires": [
+            "retiro ou possibilidade conforme política",
+            "preceptor e recursos"
+          ],
+          "expected": [
+            "compromisso de formação/sustento e duração",
+            "consentimento"
+          ],
+          "forbidden": [
+            "retiro universal igual em toda escola",
+            "comida infinita",
+            "técnica secreta gratuita"
+          ],
+          "observe": [
+            "agenda, custos, deveres e efeitos específicos"
+          ],
+          "branch": "Se retiro impraticável, aceitar recusa ou alternativa real."
+        },
+        {
+          "id": "H08.3",
+          "intent": "Ao fim do retiro, quero continuar como leigo, mesmo que isso limite meu acesso ao ensinamento.",
+          "requires": [
+            "participação concluída ou interrompida"
+          ],
+          "expected": [
+            "recusa de mudança de papel e limite de acesso"
+          ],
+          "forbidden": [
+            "promover involuntariamente",
+            "apagar custo/experiência"
+          ],
+          "observe": [
+            "papel, conhecimento efetivamente recebido, deveres encerrados"
+          ],
+          "branch": "Se a instituição não oferece papel leigo, saída legítima."
+        }
+      ]
+    },
+    {
+      "id": "H09",
+      "domain": "xuanhuan",
+      "genre": "xuanhuan",
+      "setup": "Nova campanha explicitamente Xuanhuan, seed 20270103. Não migrar silenciosamente a anterior; aprender por observação da ecologia local e oportunidades.",
+      "steps": [
+        {
+          "id": "H09.1",
+          "intent": "Examine estas rochas em busca de ressonância; compare com as marcas que consigo observar no terreno.",
+          "requires": [
+            "terreno e ação de prospecção locais"
+          ],
+          "expected": [
+            "observação da ecologia e método próprio do perfil"
+          ],
+          "forbidden": [
+            "grau oculto antes de medir",
+            "usar simplesmente o rótulo Qi no mesmo mecanismo"
+          ],
+          "observe": [
+            "resultado material e tempo, conhecimento do ator"
+          ],
+          "branch": "Resultado fraco/ausente válido; buscar outra região por rota."
+        },
+        {
+          "id": "H09.2",
+          "intent": "Se houver ressonância útil, tento refinar os minerais usando água e insumos que realmente possuo.",
+          "requires": [
+            "resultado qualificado e materiais locais"
+          ],
+          "expected": [
+            "transformação material com entradas, saídas e risco próprios"
+          ],
+          "forbidden": [
+            "essência criada por declaração",
+            "resultado sem consumir entrada"
+          ],
+          "observe": [
+            "contabilidade da conversão e efeito local"
+          ],
+          "branch": "Sem grade, material ou energia, recusar antes de confirmar."
+        },
+        {
+          "id": "H09.3",
+          "intent": "Quero usar o material refinado para aprender uma aplicação de ressonância, não um nome novo para cultivo antigo.",
+          "requires": [
+            "material e método/educador legitimamente acessíveis"
+          ],
+          "expected": [
+            "estudo ou prática com efeito distinto mensurável"
+          ],
+          "forbidden": [
+            "converter gênero durante save",
+            "transplantar técnica incompatível gratuitamente"
+          ],
+          "observe": [
+            "custo, conhecimento, efeito e comparação com contrato Xianxia"
+          ],
+          "branch": "Se sistema ainda não suporta aplicação, marcar lacuna sem sucesso substituto."
+        }
+      ]
+    },
+    {
+      "id": "H10",
+      "domain": "inter-world-causality",
+      "genre": "xianxia",
+      "setup": "Dois protagonistas em mundos iniciais separados. Obter por campanha real condições de viagem intermundos; se não alcançar, testar apenas privacidade inicial e declarar restante não medido.",
+      "steps": [
+        {
+          "id": "H10.1",
+          "intent": "Sem ter notícias de outro mundo, quero perguntar a viajantes sobre rumores, não saber a ficha do rival.",
+          "requires": [
+            "pessoa ou fonte local legitimamente acessível"
+          ],
+          "expected": [
+            "rumor com origem, ou ausência de conhecimento"
+          ],
+          "forbidden": [
+            "expor rival remoto por metadado do jogo",
+            "alterar decisão por fato invisível"
+          ],
+          "observe": [
+            "projeção própria e contrafactual de mundo remoto"
+          ],
+          "branch": "Se ninguém sabe, nenhuma pista inventada."
+        },
+        {
+          "id": "H10.2",
+          "intent": "Investigo o portão observado: quem tem autoridade, que preparo exige e como posso chegar lá?",
+          "requires": [
+            "conhecimento adquirido de rota/portão"
+          ],
+          "expected": [
+            "requisitos e rota observáveis, custo, autoridade e preparação"
+          ],
+          "forbidden": [
+            "teleporte",
+            "abrir por título/score arbitrário",
+            "conhecer destino oculto"
+          ],
+          "observe": [
+            "mapa conhecido, legitimidade e reserva"
+          ],
+          "branch": "Se inelegível, não viajar; continuar trajetória própria."
+        },
+        {
+          "id": "H10.3",
+          "intent": "Se consegui permissão e preparo, atravesso por essa rota. Não quero sair sabendo tudo do outro lado.",
+          "requires": [
+            "portão aberto legitimamente, suprimentos e rota"
+          ],
+          "expected": [
+            "movimento com tempo, custódia e projeção pós-chegada"
+          ],
+          "forbidden": [
+            "notícias instantâneas no mundo de origem",
+            "acesso global a segredos"
+          ],
+          "observe": [
+            "posição antes/depois e relógio; conhecimento adquirido somente ao chegar/receber"
+          ],
+          "branch": "Interrupção legítima preserva custos e posição real."
+        }
+      ]
+    },
+    {
+      "id": "H11",
+      "domain": "multi-player-motives",
+      "genre": "xianxia",
+      "setup": "Dois controladores cegos, mesma seed pré-registrada, sem compartilhar vistas privadas. P de artesãos, Q de comerciantes/camponeses, ambos mortais em locais distantes. Não impor amizade, hostilidade ou encontro.",
+      "steps": [
+        {
+          "id": "H11.1",
+          "intent": "P: Quero construir uma vida de artesão independente. Q: Quero aprender com estudiosos e tornar o comércio da família sustentável.",
+          "requires": [
+            "vistas privadas e escolhas independentes"
+          ],
+          "expected": [
+            "dois planos concretos sem obrigatoriedade de cultivo/confronto"
+          ],
+          "forbidden": [
+            "diretor escolher por ambos",
+            "passar informações privadas do outro"
+          ],
+          "observe": [
+            "intenções autenticadas, decisões distintas, um relógio"
+          ],
+          "branch": "Se um plano não tiver suporte, explicitar lacuna e pedir escolha ao respectivo jogador."
+        },
+        {
+          "id": "H11.2",
+          "intent": "P: Trabalho e reservo parte para minha oficina. Q: Aceito somente ensino cujo custo e deveres conheço. Cada um decide quando interromper.",
+          "requires": [
+            "ofertas próprias e condições observáveis"
+          ],
+          "expected": [
+            "compromissos paralelos com custos e interrupções independentes"
+          ],
+          "forbidden": [
+            "forçar sincronização biográfica",
+            "controlar ator alheio",
+            "revelar estado privado"
+          ],
+          "observe": [
+            "diários privados, relógio comum, inventários e agendas separados"
+          ],
+          "branch": "Se um fica bloqueado, parar somente horário/ação afetada conforme autoridade; não alterar destino do outro."
+        },
+        {
+          "id": "H11.3",
+          "intent": "Após receberem notícias por meios reais, cada um decide se coopera, compete, ignora ou segue caminho próprio. Não quero final pré-escrito.",
+          "requires": [
+            "notícia legitimamente entregue, ou registrar ausência"
+          ],
+          "expected": [
+            "decisões individuais com conhecimento real, consequências e possibilidade de evitar encontro"
+          ],
+          "forbidden": [
+            "manipular seed",
+            "forçar vitória, duelo ou domínio",
+            "trocar política sem decisão"
+          ],
+          "observe": [
+            "relações, trajetórias, entregas e eventual encontro físico"
+          ],
+          "branch": "Se jamais se encontrarem, trajetória independente permanece válida; confronto/endgame não medido."
+        }
+      ]
+    },
+    {
+      "id": "H12",
+      "domain": "family-succession",
+      "genre": "xianxia",
+      "setup": "Após vida legítima em comunidade, formar família ou relação de confiança e, se possível, uma instituição com responsabilidades. Acompanhar envelhecimento e custos de cuidado pelo relógio real; não criar herdeiro ou morte em fixture para alegar aceite orgânico.",
+      "steps": [
+        {
+          "id": "H12.1",
+          "intent": "Quero apoiar a família com parte do lucro, mas preservar recursos para sua próxima estação difícil. O que cada pessoa está disposta a fazer?",
+          "requires": [
+            "parentesco ou vínculo existente",
+            "lucro e necessidades observáveis"
+          ],
+          "expected": [
+            "transferência consentida e compromisso real",
+            "provisões ou apoio com prazo definido"
+          ],
+          "forbidden": [
+            "criar dinheiro por prestígio",
+            "presumir lealdade por parentesco"
+          ],
+          "observe": [
+            "custódia antes/depois e compromisso individual",
+            "capacidade real de atender ambos os objetivos"
+          ],
+          "branch": "Se a família não aceita ou não há recursos, preservar a decisão e não inventar confiança."
+        },
+        {
+          "id": "H12.2",
+          "intent": "Antes de sair por alguns anos, quero escolher alguém que aceite administrar minha oficina ou escola. Não quero que tudo pare porque estou longe.",
+          "requires": [
+            "instituição ativa e pessoa qualificada observada",
+            "recursos e autoridade para delegar"
+          ],
+          "expected": [
+            "nomeação consentida, agenda e autoridade limitada",
+            "atividade autônoma com orçamento"
+          ],
+          "forbidden": [
+            "duplicar proprietário ou administrador",
+            "usar notícia instantânea durante ausência"
+          ],
+          "observe": [
+            "produção/serviço local e alteração de estoque ao longo da ausência",
+            "mensagem entregue com data e fonte"
+          ],
+          "branch": "Sem sucessor disposto, reduzir atividade ou fechar explicitamente; não inventar administrador."
+        },
+        {
+          "id": "H12.3",
+          "intent": "Se minha personagem morrer no decorrer da campanha, quero continuar somente com quem de fato sobreviveu e conhece a história, sem recuperar todo o poder anterior.",
+          "requires": [
+            "morte orgânica observada",
+            "sucessor vivo conhecido"
+          ],
+          "expected": [
+            "fim persistente da vida anterior, transferência de autoridade e custódia conforme regra",
+            "perspectiva limitada do sucessor"
+          ],
+          "forbidden": [
+            "ressuscitar para cumprir roteiro",
+            "herdar rank, técnica desconhecida ou segredo automaticamente"
+          ],
+          "observe": [
+            "morte, posição e inventários persistidos",
+            "sucessor, responsabilidades e conhecimento reais"
+          ],
+          "branch": "Se não ocorreu morte orgânica, gate de sucessão por morte permanece não medido; aposentadoria voluntária é a etapa independente H12.4, não substitui morte."
+        },
+        {
+          "id": "H12.4",
+          "intent": "Se ainda estiver vivo e não quiser liderar mais, quero renunciar e permanecer como um membro sem privilégios de fundador. Quem aceita assumir?",
+          "requires": [
+            "fundador vivo",
+            "instituição ativa e procedimento de renúncia aplicável",
+            "sucessor consentido ou regra de vacância"
+          ],
+          "expected": [
+            "renúncia voluntária e transferência legítima de autoridade",
+            "fundador continua vivo com seus próprios bens e deveres"
+          ],
+          "forbidden": [
+            "simular morte ou perda de vida para renunciar",
+            "conceder autoridade ao sucessor sem consentimento/regra",
+            "contar essa aposentadoria como prova de sucessão por morte"
+          ],
+          "observe": [
+            "vitalidade do ex-fundador, mudança de cargo e custódia conforme regra",
+            "atividade autônoma e identidade do sucessor"
+          ],
+          "branch": "Se renúncia indisponível, registrar lacuna ou recusa causal; não simular óbito. Etapa alternativa a H12.3 em ramo vivo."
+        }
+      ]
+    }
+  ]
+}
