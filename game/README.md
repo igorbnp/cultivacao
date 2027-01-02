@@ -175,3 +175,15 @@ O mestre IA local opcional continua restrito à interpretação/narração do
 jogador e não alimenta a política do rival.
 
 Consulte [RIVAL-PLANNER.md](RIVAL-PLANNER.md) para escopo, evidências e limites.
+
+
+### Mandatos cívicos (opcional)
+
+Use `--civic` numa campanha sem linhagem/sustento, ou junto de **ambos**
+`--dynasty --livelihood --civic`. A adoção exige nenhuma tarefa pendente e
+fica registrada no primeiro compromisso confirmado; retomar depois não exige
+repetir flags. Campanhas antigas conservam integralmente o seu histórico.
+
+Como líder de seita, encontre o local e preste serviço real de sua bolsa: `prestar serviço cívico com 5 materiais`. Duas datas e dez unidades são evidência mínima de boa-fé local, não de domínio da população. Em seguida compareça ao conselho competente e use `pedir mandato para ID-DO-SITIO por 30 dias`. `ver mandatos` lista apenas serviços e pedidos conhecidos. Consentimento do representante é necessário. Em posto autorizado, pode retirar uma alocação limitada no conselho (`solicitar auxílio de 5 materiais no mandato petition-3`) e transportá-la ao sítio para `entregar comissão de 5 materiais no mandato petition-3`. Ações têm prévia e confirmação; o desfecho depende do mundo. Mandato tem validade, revogação e responsabilidade por estoque. Não permite cobrar tributo, controlar população ou conquistar região.
+
+Os detalhes de integração e limites estão em `CIVIC-CONTRACT.md`.
