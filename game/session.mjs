@@ -68,6 +68,10 @@ export function parseIntent(text, view) {
   if(['ver trabalho','trabalhos disponiveis','que trabalhos existem'].includes(t))return observe('society.opportunities');
   if(['ver seitas','seitas locais'].includes(t))return observe('society.institutions');
   if((['admissao','exames','ver admissoes','ver exames','ver mestres'].includes(t))&&view.admissions)return observe('admissions');
+  if(t==='ver linhagem')return view.dynasty?observe('dynasty'):ask('Esta campanha não habilitou sucessão.');
+  if(t==='encerrar linhagem')return action({kind:'retire-lineage'});
+  let lineageMatch=trimmed.match(/^continuar linhagem com (.+)$/iu);
+  if(lineageMatch){const target=knownId(lineageMatch[1],view.dynasty?.candidates??[],'o sucessor conhecido');return typeof target==='string'?action({kind:'continue-lineage',target}):target;}
   if(['ver familia','ver memoria','ver heranca'].includes(t)&&view.socialContinuity)return observe('socialContinuity');
   if(['ver pactos','ver governo','ver governanca'].includes(t)&&view.governance)return observe('governance');
   if(['ver portais','ver correio','ver transporte'].includes(t)&&view.logistics)return observe('logistics');
@@ -240,6 +244,12 @@ export function companionChoices(view,maxDays){
   if(a.energy<65&&rest>0)return [{kind:'rest',days:rest},...workActions,...purchase];
   return [...workActions,...purchase,...(rest>0?[{kind:'rest',days:rest}]:[])];
 }
+function mayDecide(view,x){
+ if(x.kind==='continue-lineage')return view.dynasty?.status==='succession-available';
+ if(x.kind==='retire-lineage')return ['succession-available','line-ended-or-waiting'].includes(view.dynasty?.status);
+ return view.needsDecision;
+}
+function confirmPhrase(x){return x.kind==='continue-lineage'?'CONTINUAR LINHAGEM':x.kind==='retire-lineage'?'ENCERRAR LINHAGEM':x.kind==='routine'?'AUTORIZO ROTINA':'SIM';}
 export class Session {
   constructor(store,{mode='solo',actor='p',model=null,idFactory=randomUUID,budget=256,rival=null,rivalMemory=null}={}){
     if(!['solo','dupla'].includes(mode)||!['p','q'].includes(actor)||mode==='solo'&&actor!=='p'||!Number.isSafeInteger(budget)||budget<1||budget>10000)throw Error('Modo/sessão inválidos.');
@@ -254,7 +264,7 @@ export class Session {
     return {steps:structuredClone(steps),index,source,awaitingOutcome:waitingFor!==null,ephemeral:true};
   }
   async propose(text){
-    if(this.pending?.attempted)return {status:'não alterado',reason:'O resultado anterior é incerto. Repetir SIM consulta o mesmo ID sem duplicar a ação; se o armazenamento fechou, retome a partida e consulte :ultimo.'};
+    if(this.pending?.attempted)return {status:'não alterado',reason:'O resultado anterior é incerto. Repetir '+confirmPhrase(this.pending.action)+' consulta o mesmo ID sem duplicar a ação; se o armazenamento fechou, retome a partida e consulte :ultimo.'};
     const view=await this.view();
     let v;
     try{v=await proposeIntent(text,view,this.model);}
@@ -274,14 +284,14 @@ export class Session {
     return this.prepareStep(view,v.action,false);
   }
   async prepareStep(view,x,inPlan){
-    if(isLineageAction(x))return {status:'recusado',reason:'Continuação ou encerramento de linhagem exige fluxo de confirmação próprio, nunca SIM genérico.'};
+    if(inPlan&&isLineageAction(x))return {status:'recusado',reason:'Continuação ou encerramento de linhagem exige fluxo de confirmação próprio, nunca SIM genérico.'};
     if(isDeprecatedAction(x))return {status:'recusado',reason:'Essa ação pertence às regras antigas. Use o correio físico (dispatch-courier) ou o processo de candidatura/exame (admissions), ou orientação com demonstração (request-mentor). Consulte :acoes.'};
-    if(!view.needsDecision)return {status:'recusado',reason:'Personagem ocupado ou morto; veja a cena.'};
+    if(!mayDecide(view,x))return {status:'recusado',reason:'Decisão indisponível para esta pessoa ou linhagem; veja a cena.'};
     if(inPlan&&(!isPlanSafeStep(x)||!referencesVisible(x,view)))return {status:'recusado',reason:'A próxima etapa perdeu sua referência conhecida. Reformule o plano a partir da cena atual.'};
     const preview=await this.store.preview(this.actor,x);
     if(!preview.ok)return {status:'recusado',reason:preview.reason};
     const after=await this.view();
-    if(after.revision!==view.revision||after.world.actor.id!==view.world.actor.id||!after.needsDecision)return {status:'recusado',reason:'O estado mudou durante a interpretação. Solicite nova proposta.'};
+    if(after.revision!==view.revision||after.world.actor.id!==view.world.actor.id||!mayDecide(after,x))return {status:'recusado',reason:'O estado mudou durante a interpretação. Solicite nova proposta.'};
     this.pending={action:structuredClone(x),revision:view.revision,actor:this.actor,actorIdentity:view.world.actor.id,id:this.idFactory(),inPlan};
     // Preview is narrowed, not a source of hidden NPC preparation internals.
     const disclosed=Object.fromEntries(Object.entries(preview).filter(([k])=>['duration','estimatedMaxDays','cost','costs','quote','wage','rations','production','routeKind','fromSite','toSite','site','energy','output','progress','risk','resource','focus','estimatedYield','recordRevision','goods','timing','daily','reason','uncoveredNeeds'].includes(k)));
@@ -289,10 +299,10 @@ export class Session {
       const a=preview.appointment;disclosed.agendamento={examDay:a.examDay,examDuration:a.examDuration,examiner:a.examiner};
     }
     for(const field of ['teacher','mentor','days','coinPerDay','materials','coin','fuel','cargo','estimatedDays','deadlineDays','address','gateFee','fee'])if(Object.hasOwn(preview,field))disclosed[field]=structuredClone(preview[field]);
-    return {status:'proposta',action:structuredClone(x),preview:disclosed,confirmation:x.kind==='routine'?'AUTORIZO ROTINA':'SIM'};
+    return {status:'proposta',action:structuredClone(x),preview:disclosed,confirmation:confirmPhrase(x)};
   }
   cancel(){
-    if(this.pending?.attempted)throw Error('Resultado anterior incerto; cancelar não garante que a ação não foi gravada. Repita SIM para o mesmo ID ou retome e consulte :ultimo.');
+    if(this.pending?.attempted)throw Error('Resultado anterior incerto; cancelar não garante que a ação não foi gravada. Repita a frase de confirmação original para o mesmo ID ou retome e consulte :ultimo.');
     this.pending=null;this.plan=null;
   }
   switchActor(actor){if(this.mode!=='dupla'||!['p','q'].includes(actor))throw Error('Troca disponível somente no modo dupla.');this.cancel();this.actor=actor}
@@ -319,14 +329,15 @@ export class Session {
   async confirm(text){
     const p=this.pending;
     if(!p)throw Error('Nenhuma proposta pendente.');
-    if(text!==(p.action.kind==='routine'?'AUTORIZO ROTINA':'SIM'))throw Error('Confirmação explícita necessária.');
+    if(text!==confirmPhrase(p.action))throw Error('Confirmação explícita necessária.');
     if(this.actor!==p.actor){this.cancel();return {status:'recusado',reason:'Ator mudou; faça nova proposta.'}}
     const current=await this.view();
-    if(current.world.actor.id!==p.actorIdentity){
+    const successionAck=p.attempted&&p.action.kind==='continue-lineage'&&current.world.actor.id===p.action.target;
+    if(current.world.actor.id!==p.actorIdentity&&!successionAck){
       this.pending=null;this.plan=null;
       return {status:'recusado',reason:'A identidade do protagonista mudou. Não reenviei a ação da pessoa anterior; consulte o estado atual.'};
     }
-    if(!p.attempted&&(!current.needsDecision||current.revision!==p.revision)){this.cancel();return {status:'recusado',reason:'Estado mudou; faça nova proposta.'}}
+    if(!p.attempted&&(!mayDecide(current,p.action)||current.revision!==p.revision)){this.cancel();return {status:'recusado',reason:'Estado mudou; faça nova proposta.'}}
     // If a response was lost after commit, revisit the exact same request ID.
     p.attempted=true;
     const r=await this.store.submit(p.actor,p.action,p.revision,p.id);
@@ -334,6 +345,7 @@ export class Session {
     if(!r.ok){this.plan=null;return {status:'recusado',reason:r.reason}}
     if(p.inPlan&&this.plan){this.plan.index++;this.plan.waitingFor=p.id;}
     const accepted={status:r.replayed?'recuperado':'salvo',receipt:r.receipt,requestId:p.id,...(this.plan?{plan:this.planInfo()}: {})};
+    if(isLineageAction(p.action))return accepted;
     if(this.mode==='solo'){
       if(r.replayed)return {...accepted,stopped:'Pedido anterior recuperado; nenhum outro compromisso foi avançado automaticamente. Use :continuar se desejar retomar o compromisso atual.'};
       try{const circulation=await this.continueSolo({requestId:p.id,actorIdentity:p.actorIdentity});return {...accepted,...circulation};}

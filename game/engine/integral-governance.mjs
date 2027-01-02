@@ -1,3 +1,4 @@
+import {isControlledActor} from './integral-controller-slots.mjs';
 /** Instituições: tratados são compromissos temporários entre autoridades presentes.
  * Estoque permanece na tesouraria canônica; nenhum título dá posse de pessoas.
  * Novas regras não reinterpretam a história V6. */
@@ -20,7 +21,7 @@ const rel=(s,a,b)=>s.society?.relations?.[a+':'+b]??0;
 const book=s=>s.governance??{version:1,sequence:0,compacts:{}};
 const init=s=>s.governance??={version:1,sequence:0,compacts:{}};
 const visible=(s,a,t)=>{const b=ready(s,t?.leader);return b&&sameSite(s,a,b)&&t.site===a.site&&knows(s,a.id,b.id)};
-const controlled=k=>k==='p'||k==='q';
+const controlled=(s,k)=>isControlledActor(s,k);
 const has=(t,k,n)=>int(t?.treasury?.[k],n);
 const active=c=>['offered','active'].includes(c.status);
 function existing(z,a,b,k){return Object.values(z.compacts).some(c=>active(c)&&c.resource===k&&[c.from,c.to].includes(a)&&[c.from,c.to].includes(b))}
@@ -57,7 +58,7 @@ function decideNPC(s,c){const a=inst(s,c.from),b=inst(s,c.to),site=s.locality.si
 }
 /** Day hook; coincident monthly obligations pay together or neither pays. Nothing is teleported. */
 export function tickGovernance(s){if(!s.governance)return;for(const c of Object.values(s.governance.compacts)){
-  if(c.status==='offered'){if(s.day>c.expiresAt){c.status='expired';c.closedAt=s.day;announce(s,c,'compact-expired');continue;}if(s.day>c.offeredAt&&!controlled(c.toLeader))decideNPC(s,c);continue;}
+  if(c.status==='offered'){if(s.day>c.expiresAt){c.status='expired';c.closedAt=s.day;announce(s,c,'compact-expired');continue;}if(s.day>c.offeredAt&&!controlled(s,c.toLeader))decideNPC(s,c);continue;}
   if(c.status!=='active')continue;const a=inst(s,c.from),b=inst(s,c.to),site=s.locality.sites[c.site];
   if(!a||!b||!site||a.site!==c.site||b.site!==c.site){c.status='suspended';c.closedAt=s.day;announce(s,c,'compact-suspended',{reason:'authority-or-seat-lost'});continue;}
   if(s.day<c.nextDue)continue;

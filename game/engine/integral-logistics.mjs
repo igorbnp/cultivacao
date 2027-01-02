@@ -1,3 +1,4 @@
+import {wasControlledActor} from './integral-controller-slots.mjs';
 /**
  * Physical logistics for the integrated V6 world. Existing actors, routes,
  * sites, resource ledger, society contacts and world clock remain authoritative.
@@ -6,7 +7,7 @@
 import { siteFor, siteRoutes, hubSiteId } from './integral-locality.mjs';
 import { emit, projectWorld } from './integral-world.mjs';
 
-const VERSION=1, IDS=['p','q'], clone=structuredClone;
+const VERSION=1, clone=structuredClone;
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[\w.:-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
@@ -333,7 +334,7 @@ export function validateLogistics(s){
   if(Object.values(s.actors).some(a=>a.travel&&(a.travel.gatePassage||gateRoute(s.routes[a.travel.routeId]))&&!authorizedGateArrival(s,a)))return false;
   const acknowledged=new Set();
   for(const [key,j] of Object.entries(l.jobs)){
-   if(key!==j.id||!/^courier-[1-9][0-9]*$/.test(key)||Number(key.slice(8))>l.sequence||!IDS.includes(j.from)||!s.actors[j.to]||
+   if(key!==j.id||!/^courier-[1-9][0-9]*$/.test(key)||Number(key.slice(8))>l.sequence||!wasControlledActor(s,j.from)||!s.actors[j.to]||
    !siteRegion(j.origin)||!siteRegion(j.destination)||!siteRegion(j.location)||typeof j.text!=='string'||j.text.length>500||
    !Array.isArray(j.path)||!int(j.index,0,j.path.length)||!goodBag(j.cargo)||!goodBag(j.manifest)||!int(j.fuel)||!int(j.coin,1)||
    !int(j.dispatchedAt,0,s.day)||!int(j.deadline,j.dispatchedAt+2)||!['waiting','in-flight','delivered','held','collected'].includes(j.status))return false;

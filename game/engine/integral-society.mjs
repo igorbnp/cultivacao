@@ -1,3 +1,4 @@
+import {isControlledActor} from './integral-controller-slots.mjs';
 /** Integral society: identified actors are a sampled subset of aggregate cohorts.
  * No citizen is materialized twice, and no actor/treasury balance is minted on identification.
  * Actions are queued by the central scheduler; this module never advances time.
@@ -116,14 +117,14 @@ function offerFor(s,a,profession){
  return {id:j.id,profession:j.profession,skill:j.skill,outputResource:j.outputResource,baseOutput:j.baseOutput,input:j.input?structuredClone(j.input):null,coinWage:coin,daily:{food,water,coin},employer:r.id};
 }
 function apprenticeship(s,a,m){
- if(!m||!m.alive||m.travel||!sameSite(s,a,m)||['p','q'].includes(m.id)||m.energy<10||enterpriseWorkers(s).has(m.id)||s.admissions&&Object.values(s.society.contracts??{}).some(c=>c.worker===m.id&&c.status==='active'))return null;
+ if(!m||!m.alive||m.travel||!sameSite(s,a,m)||isControlledActor(s,m.id)||m.energy<10||enterpriseWorkers(s).has(m.id)||s.admissions&&Object.values(s.society.contracts??{}).some(c=>c.worker===m.id&&c.status==='active'))return null;
  const j=offerFor(s,a,m.traits?.profession);
  if(!j||skillLevel(m,j.skill)<=skillLevel(a,j.skill)||!(a.traits?.family?.includes(m.id)||scores(s,m.id,a.id)>=5))return null;
  return {mentor:m.id,name:m.name,offer:j,skill:j.skill,neededDays:14*(skillLevel(a,j.skill)+1),progress:a.apprenticeship?.[j.skill]??0};
 }
 export function localOpportunities(s,aid){
  const a=alive(s,aid);if(!stationed(s,a))return {jobs:[],apprenticeships:[],market:null};
- const r=siteFor(s,a);return {site:r.id,jobs:(r.jobs??[]).map(j=>offerFor(s,a,j.profession)).filter(Boolean),apprenticeships:Object.values(s.actors).map(m=>apprenticeship(s,a,m)).filter(Boolean),market:{prices:{...r.trade.buy},available:Object.fromEntries(R.filter(k=>k!=='coin').map(k=>[k,r.stock[k]])),purchaseDuration:1,timing:'before daily needs',basket:true,dailyFoodWaterCost:r.trade.buy.food+r.trade.buy.water},waterAccess:{...r.access?.water},contractWorkers:Object.values(s.actors).filter(n=>n.id!==a.id&&!['p','q'].includes(n.id)&&n.alive&&!n.travel&&sameSite(s,a,n)&&s.society.contacts[a.id]?.[n.id]&&n.energy>=10).map(n=>({id:n.id,name:n.name,profession:n.traits.profession,qualifiedJobs:(r.jobs??[]).filter(j=>skillLevel(n,j.skill)>=2).map(j=>j.profession)}))};
+ const r=siteFor(s,a);return {site:r.id,jobs:(r.jobs??[]).map(j=>offerFor(s,a,j.profession)).filter(Boolean),apprenticeships:Object.values(s.actors).map(m=>apprenticeship(s,a,m)).filter(Boolean),market:{prices:{...r.trade.buy},available:Object.fromEntries(R.filter(k=>k!=='coin').map(k=>[k,r.stock[k]])),purchaseDuration:1,timing:'before daily needs',basket:true,dailyFoodWaterCost:r.trade.buy.food+r.trade.buy.water},waterAccess:{...r.access?.water},contractWorkers:Object.values(s.actors).filter(n=>n.id!==a.id&&!isControlledActor(s,n.id)&&n.alive&&!n.travel&&sameSite(s,a,n)&&s.society.contacts[a.id]?.[n.id]&&n.energy>=10).map(n=>({id:n.id,name:n.name,profession:n.traits.profession,qualifiedJobs:(r.jobs??[]).filter(j=>skillLevel(n,j.skill)>=2).map(j=>j.profession)}))};
 }
 function quotePurchase(s,a,x){
  const r=siteFor(s,a),goods=x.kind==='buy'?{[x.resource]:x.amount}:Object.fromEntries(['food','water','materials','essence'].filter(k=>(x[k]??0)>0).map(k=>[k,x[k]]));
@@ -150,7 +151,7 @@ function validStake(s,a,x){
  case 'study':{
   if(age(s,a)<6)return fail('Idade insuficiente');
   const lv=skillLevel(a,x.skill);if(lv>=9)return fail('Limite desta formação');
-  if(x.mentor){const m=local(s,a,x.mentor);if(!m||['p','q'].includes(m.id)||!willingness(s,a,m)||skillLevel(m,x.skill)<=lv||a.inventory.coin<1)return fail('Mentor ausente, não qualificado ou sem pagamento');return prep(7*(lv+1),{coin:1},{mentor:m.id})}
+  if(x.mentor){const m=local(s,a,x.mentor);if(!m||isControlledActor(s,m.id)||!willingness(s,a,m)||skillLevel(m,x.skill)<=lv||a.inventory.coin<1)return fail('Mentor ausente, não qualificado ou sem pagamento');return prep(7*(lv+1),{coin:1},{mentor:m.id})}
   return own(a.skills,x.skill)&&lv<2&&a.inventory.materials>=1?prep(14*(lv+1),{materials:1}):fail('Estudo independente exige material e conhecimento inicial');
  }
  case 'cultivate':{
@@ -163,7 +164,7 @@ function validStake(s,a,x){
  }
  case 'join-sect':{
   const t=institution(s,x.sect),m=t&&local(s,a,t.leader);
-  return !a.faction&&t?.kind==='sect'&&m&&!['p','q'].includes(m.id)&&t.site===a.site&&willingness(s,a,m,-5)&&a.inventory.materials>=1&&t.members.length<50?prep(3,{materials:1}):fail('Admissão não disponível');
+  return !a.faction&&t?.kind==='sect'&&m&&!isControlledActor(s,m.id)&&t.site===a.site&&willingness(s,a,m,-5)&&a.inventory.materials>=1&&t.members.length<50?prep(3,{materials:1}):fail('Admissão não disponível');
  }
  case 'leave-sect':return sect(s,a)&&sect(s,a).leader!==a.id?prep(1):fail('Líder precisa de sucessão; ou personagem independente');
  case 'found-sect':{
@@ -171,7 +172,7 @@ function validStake(s,a,x){
   return age(s,a)>=18&&a.rank>=2&&!a.faction&&enough(a.inventory,c)&&!Object.values(s.society.institutions).some(t=>t.site===a.site&&t.name.toLowerCase()===x.name.trim().toLowerCase()&&t.status==='active')?prep(30,c):fail('Fundação requer experiência, recursos, idade e autonomia');
  }
  case 'recruit':{
-  const t=lead(s,a),n=local(s,a,x.target);return t&&a.site===t.site&&n&&!['p','q'].includes(n.id)&&!n.faction&&willingness(s,a,n,8)&&t.members.length<Math.min(100,4+t.treasury.materials)&&t.treasury.food>=2&&t.treasury.water>=2?prep(7):fail('Recrutamento depende de confiança, vagas e subsistência');
+  const t=lead(s,a),n=local(s,a,x.target);return t&&a.site===t.site&&n&&!isControlledActor(s,n.id)&&!n.faction&&willingness(s,a,n,8)&&t.members.length<Math.min(100,4+t.treasury.materials)&&t.treasury.food>=2&&t.treasury.water>=2?prep(7):fail('Recrutamento depende de confiança, vagas e subsistência');
  }
  case 'donate':{const t=sect(s,a);return t&&a.site===t.site&&int(a.inventory[x.resource],x.amount)&&int(t.treasury[x.resource],0,Number.MAX_SAFE_INTEGER-x.amount)?prep(1,{[x.resource]:x.amount}):fail('Doação indisponível')}
  case 'aid':{const t=lead(s,a),n=local(s,a,x.target);if(!t||a.site!==t.site||!int(t.treasury[x.resource],x.amount))return fail('Tesouraria está na sede da seita');
@@ -181,7 +182,7 @@ function validStake(s,a,x){
  case 'family-policy':return prep(1);
  case 'contract':{
   const n=local(s,a,x.target),j=offerFor(s,a,x.profession);
-  if(!n||['p','q'].includes(n.id)||!s.society.contacts[a.id]?.[n.id]||!j||skillLevel(n,j.skill)<2||!willingness(s,a,n,-5)||x.coinPerDay<Math.max(1,j.coinWage)||(Object.values(s.society.contracts).some(c=>c.worker===n.id&&c.status==='active')||enterpriseWorkers(s).has(n.id)))return fail('Contrato exige trabalhador conhecido, presente, qualificado, livre e remuneração justa');
+  if(!n||isControlledActor(s,n.id)||!s.society.contacts[a.id]?.[n.id]||!j||skillLevel(n,j.skill)<2||!willingness(s,a,n,-5)||x.coinPerDay<Math.max(1,j.coinWage)||(Object.values(s.society.contracts).some(c=>c.worker===n.id&&c.status==='active')||enterpriseWorkers(s).has(n.id)))return fail('Contrato exige trabalhador conhecido, presente, qualificado, livre e remuneração justa');
   const costs={coin:x.coinPerDay*x.days};if(j.input)costs[j.input.resource]=(costs[j.input.resource]??0)+j.input.amount*x.days;
   return enough(a.inventory,costs)?prep(1,costs,{site:a.site,worker:n.id,job:j}):fail('Reserva material do contrato insuficiente');
  }
@@ -235,7 +236,7 @@ export function completeSociety(s,aid,x,context){
   for(const b of found)contact(s,a,b);return done(s,a,'sought',{role:x.role,matches:found.map(b=>({id:b.id,name:b.name,profession:b.traits.profession,rank:b.rank}))});
  }
  case 'talk':{const b=local(s,a,x.target);contact(s,a,b);contact(s,b,a);if(s.admissions)observeSocialConversation(s,a,b,x.topic);const training=apprenticeship(s,a,b),offer=offerFor(s,a,b.traits?.profession);
-  return done(s,a,'talked',{target:b.id,topic:x.topic.trim(),observedGoals:!['p','q'].includes(b.id)&&scores(s,a.id,b.id)>=5?(b.goals??[]).slice(0,1):[],profession:b.traits.profession,advice:{localJob:offer,apprenticeship:training,sectOpportunities:visibleDutyOffers(s,a.id).filter(o=>o.mentor===b.id),market:localOpportunities(s,a.id).market?.prices,waterAccess:localOpportunities(s,a.id).waterAccess},scope:'Actual available local opportunities, not invented advice or hidden truths'});}
+  return done(s,a,'talked',{target:b.id,topic:x.topic.trim(),observedGoals:!isControlledActor(s,b.id)&&scores(s,a.id,b.id)>=5?(b.goals??[]).slice(0,1):[],profession:b.traits.profession,advice:{localJob:offer,apprenticeship:training,sectOpportunities:visibleDutyOffers(s,a.id).filter(o=>o.mentor===b.id),market:localOpportunities(s,a.id).market?.prices,waterAccess:localOpportunities(s,a.id).waterAccess},scope:'Actual available local opportunities, not invented advice or hidden truths'});}
 
  case 'study':{
   if(p.mentor){const b=local(s,a,p.mentor);if(!move(a.inventory,b.inventory,'coin',1))return interrupt(s,a,x,'Pagamento indisponível');relation(s,a.id,b.id,2);}
@@ -345,7 +346,7 @@ function monthly(s,t,pendingCustody){
   const r=s.locality.sites[t.site];if(!r)return;for(const k of ['food','water','materials','essence']){const n=Math.min(Math.max(0,r.stock[k]-Math.floor(r.capacity[k]*.2)),k==='materials'?2:4,1000-t.treasury[k]);if(n>0&&r.sectController===t.id)move(r.stock,t.treasury,k,n);}
   const cost=Math.max(1,Math.ceil(t.members.length/3));if(!spend(s,t.treasury,{materials:cost})){for(const k of Object.keys(t.siteInfluence))t.siteInfluence[k]=Math.max(0,t.siteInfluence[k]-3);for(const l of Object.values(s.locality.sites))if(l.sectController===t.id&&(t.siteInfluence[l.id]??0)<20)l.sectController=null;}
   // Voluntary teaching transfers a real material/essence reserve to a present, non-player disciple.
-  const m=alive(s,t.leader),student=t.members.map(k=>alive(s,k)).find(a=>a&&a.id!==t.leader&&!['p','q'].includes(a.id)&&a.site===t.site&&a.rank<m?.rank);
+  const m=alive(s,t.leader),student=t.members.map(k=>alive(s,k)).find(a=>a&&a.id!==t.leader&&!isControlledActor(s,a.id)&&a.site===t.site&&a.rank<m?.rank);
   if(student&&t.treasury.essence>0&&m&&m.site===t.site&&!dutyMentors(s).has(m.id)&&skillLevel(student,'cultivation')<skillLevel(m,'cultivation')){spend(s,t.treasury,{essence:1});student.skills.cultivation++;relation(s,m.id,student.id,1);}
   addEvent(s,'sect-decision',{region:t.region,institution:t.id,policy:'maintenance-and-teaching'});
  }
@@ -441,7 +442,7 @@ function advanceContracts(s){
 function npcChoices(s,occupied){
  const admissionBusy=admissionOccupiedPeople(s,s.day);
  for(const a of Object.values(s.actors)){
-  if(!a.alive||['p','q'].includes(a.id)||a.travel||occupied.has(a.id)||admissionBusy.has(a.id)||age(s,a)<12)continue;
+  if(!a.alive||isControlledActor(s,a.id)||a.travel||occupied.has(a.id)||admissionBusy.has(a.id)||age(s,a)<12)continue;
   const site=siteFor(s,a);if(!site)continue;
   if(a.energy<20){if(!a.traits.foodMissed&&!a.traits.waterMissed)a.energy=Math.min(a.maxEnergy,a.energy+2);a.traits.lastChoice={day:s.day,kind:'rest-after-work'};continue;}
   if(a.inventory.food>=3&&a.inventory.water>=3&&a.inventory.coin>=10&&s.day%7!==0)continue;

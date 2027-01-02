@@ -40,6 +40,24 @@ as necessidades reais valem sempre. O mestre pode cansar antes dos 30 dias: leia
 `SIM` confirma somente a ação que acabou de ser apresentada. A previsão não é
 promessa de sucesso. `:cancelar` não passa tempo.
 
+### Linhagens e sucessão (opcional)
+
+Crie uma campanha com `--new --dynasty` ou habilite `--dynasty` ao retomar
+uma campanha integrada sem compromissos pendentes. A adoção é gravada apenas
+na primeira decisão aceita; a partir daí a campanha preserva a opção mesmo sem
+passar a flag novamente.
+
+Após a morte, consulte `ver linhagem`. Se houver descendente conhecido
+disponível, use `continuar linhagem com [nome ou ID]` e confirme
+`CONTINUAR LINHAGEM`. O descendente já existia; sua idade, relações e posses
+reais são preservadas e o morto não retorna. Títulos, propriedade e técnicas
+não são herdados por mera escolha. Para encerrar definitivamente o controle
+dessa linhagem use `encerrar linhagem` e `ENCERRAR LINHAGEM`. Nenhuma dessas
+decisões aceita SIM genérico nem pode ser delegada ao mestre de IA. Quando a
+linhagem rival exigir decisão, retome em dupla para autorizar manualmente;
+o piloto automático não escolhe herdeiro. Veja [DYNASTY.md](DYNASTY.md) e
+[HISTORY.md](HISTORY.md) para contratos, provas e limites.
+
 ### Modo solo e dupla
 
 No modo solo, o segundo protagonista recebe uma política limitada de
