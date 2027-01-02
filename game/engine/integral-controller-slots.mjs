@@ -1,3 +1,4 @@
+import {taskParticipants,scheduledAdmissionIndex} from './integral-occupations.mjs';
 import {npcAmbitionBusy} from './integral-npc-ambition-state.mjs';
 /** Stable remote controller slots, never reused actor identities. Optional
  * dynasty mode uses these shared predicates; legacy saves keep p/q exactly. */
@@ -5,10 +6,23 @@ export const SLOT_IDS=Object.freeze(['p','q']);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const int=(n,a=0,b=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const actorId=x=>typeof x==='string'&&/^[A-Za-z0-9_.:-]{1,100}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
-export const actorForSlot=(s,k)=>SLOT_IDS.includes(k)?s.controlSlots?.slots?.[k]?.actor??k:null;
-export const slotForActor=(s,aid)=>SLOT_IDS.find(k=>actorForSlot(s,k)===aid)??null;
+export const allSlotIds=s=>s.cast?[...SLOT_IDS,...Object.keys(s.cast.slots).sort()]:SLOT_IDS;
+export const activeSlotIds=s=>s.cast?[...SLOT_IDS,...Object.keys(s.cast.slots).sort().filter(k=>s.cast.slots[k].status==='active')]:SLOT_IDS;
+export const actorForSlot=(s,k)=>SLOT_IDS.includes(k)?s.controlSlots?.slots?.[k]?.actor??k:Object.hasOwn(s.cast?.slots??{},k)?s.cast.slots[k].actor:null;
+// Derived non-authoritative lookup. A world clone gets a separate WeakMap
+// key; the only cast mutations explicitly invalidate it. Millions of NPC
+// predicate calls do not allocate all historical slots or scan the cast.
+const castIndex=new WeakMap();
+export const invalidateCastIndex=s=>{if(s.cast)castIndex.delete(s.cast);};
+export function slotForActor(s,aid){
+ for(const k of SLOT_IDS)if(actorForSlot(s,k)===aid)return k;
+ if(!s.cast)return null;
+ let index=castIndex.get(s.cast);
+ if(!index){index=new Map(Object.entries(s.cast.slots).filter(([,r])=>r.status==='active').map(([k,r])=>[r.actor,k]));castIndex.set(s.cast,index);}
+ return index.get(aid)??null;
+}
 export const isControlledActor=(s,aid)=>slotForActor(s,aid)!==null;
-export const wasControlledActor=(s,aid)=>SLOT_IDS.includes(aid)||SLOT_IDS.some(k=>s.controlSlots?.slots[k]?.history.some(x=>x.actor===aid));
+export const wasControlledActor=(s,aid)=>SLOT_IDS.includes(aid)||SLOT_IDS.some(k=>s.controlSlots?.slots[k]?.history.some(x=>x.actor===aid))||Object.values(s.cast?.slots??{}).some(row=>row.actor===aid);
 export const validLineageAction=x=>rec(x)&&(x.kind==='continue-lineage'&&Object.keys(x).length===2&&actorId(x.target)||x.kind==='retire-lineage'&&Object.keys(x).length===1);
 export const isLineageAction=x=>x?.kind==='continue-lineage'||x?.kind==='retire-lineage';
 export function initControlSlots(s,revision=0){
@@ -18,8 +32,9 @@ export function initControlSlots(s,revision=0){
 function hasKnownLineage(s,previous,child){
  return !!child?.traits?.continuityBorn&&child.traits.parents?.includes(previous)&&!!Object.values(s.society?.continuity?.gestations??{}).find(g=>g.child===child.id&&g.status==='born'&&g.knownOutcome?.[previous]);
 }
-function pendingNPCObligation(s,aid,pending){
+export function pendingNPCObligation(s,aid,pending){
  if(npcAmbitionBusy(s,aid))return true;
+ if(s.cast&&(s.regional||s.society?.npcAmbitions)){if((scheduledAdmissionIndex(s,pending).get(aid)??[]).some(r=>r.last>s.day))return true;for(const wrapper of Object.values(pending??{})){const t=wrapper?.action.kind==='routine'?wrapper.current:wrapper;if(taskParticipants(s,t?.action,t?.prepared).some(r=>r.actor===aid&&r.mode==='exclusive'))return true;}}
  if(Object.values(s.society?.contracts??{}).some(c=>c.worker===aid&&c.status==='active')||Object.values(s.enterprise?.contracts??{}).some(c=>c.worker===aid&&c.status==='active'))return true;
  if(Object.values(s.admissions?.applications??{}).some(c=>['scheduled','in-progress'].includes(c.status)&&[c.actor,c.examiner].includes(aid))||Object.values(s.admissions?.studies??{}).some(c=>c.status==='active'&&[c.actor,c.teacher].includes(aid))||Object.values(s.admissions?.demonstrations??{}).some(c=>c.status==='active'&&[c.actor,c.mentor].includes(aid)))return true;
  return Object.values(pending??{}).some(wrapper=>{
@@ -28,6 +43,7 @@ function pendingNPCObligation(s,aid,pending){
  });
 }
 export function eligibleSuccessor(s,slot,target,pending={}){
+ if(!SLOT_IDS.includes(slot))return {ok:false,reason:'Linhagem hereditária não se aplica a um ponto de vista convidado.'};
  const previous=actorForSlot(s,slot),old=s.actors[previous],child=s.actors[target];
  if(s.controlSlots?.slots?.[slot]?.retired)return {ok:false,reason:'Linhagem já encerrada definitivamente.'};
  if(!old||old.alive!==false)return {ok:false,reason:'A vida atual precisa terminar antes da continuidade.'};
@@ -51,6 +67,7 @@ export function adoptSuccessor(s,slot,target,revision,pending={}){
  return {ok:true,result:{type:'lineage-continued',slot,previous:rule.previous,actor:target,day:s.day,generation:c.slots[slot].history.length}};
 }
 export function eligibleRetirement(s,slot,pending={}){
+ if(!SLOT_IDS.includes(slot))return {ok:false,reason:'Use liberação de elenco para um ponto de vista convidado.'};
  const actor=actorForSlot(s,slot);
  if(s.controlSlots?.slots?.[slot]?.retired)return {ok:false,reason:'Linhagem já encerrada definitivamente.'};
  if(s.actors[actor]?.alive!==false||pending[slot])return {ok:false,reason:'Somente uma vida encerrada e sem tarefa pendente pode aposentar a linhagem.'};
