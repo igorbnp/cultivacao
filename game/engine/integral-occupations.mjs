@@ -31,6 +31,7 @@ export function taskParticipants(s,x,p){
  case 'regional-propose-seat':add(p.official,'official');break;
  case 'regional-budget':case 'regional-return-budget':add(s.regional?.seats[p.seat]?.official,'official','presence-check');break;
  case 'regional-answer-endorsement':add(s.regional?.ballots[p.ballot]?.applicant,'applicant','presence-check');break;
+ case 'clan-offer-successor':case 'clan-answer-successor':add(p.target,'succession-participant');break;
  case 'clan-request-license':add(p.official,'official');break;
  case 'clan-petition-gate':case 'clan-renew-license':add(p.official,'official');break;
  case 'clan-appoint-officer':add(p.officer,'local-appointee');break;

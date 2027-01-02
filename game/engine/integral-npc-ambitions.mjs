@@ -1,3 +1,4 @@
+import {careHomeEligible} from './integral-family-bereavement.mjs';
 import {geopoliticalDepartureBlocked} from './integral-geopolitical-logistics.mjs';
 import {scheduledAdmissionIndex,overlapsSchedule} from './integral-occupations.mjs';
 /** A conservative deterministic planner for named NPCs. Every nontrivial task
@@ -18,7 +19,7 @@ function dailyIndex(s){
  const bySite=new Map(),leaders=new Set(),homes=new Map(),dependents=new Set(),research=new Map(),pendingFamily=new Set();
  for(const a of Object.values(s.actors)){if(a.alive&&!a.travel){if(!bySite.has(a.site))bySite.set(a.site,[]);bySite.get(a.site).push(a);}if(a.alive&&age(s,a)<16)for(const id of a.traits.guardians??[])dependents.add(id);if(a.traits.family?.some(k=>s.actors[k]?.alive&&age(s,s.actors[k])<16))dependents.add(a.id);}
  for(const t of Object.values(s.society.institutions))if(t.status==='active')leaders.add(t.leader);
- for(const h of Object.values(s.society.continuity?.households??{}))if(h.status==='active')for(const id of h.partners)homes.set(id,h);
+ for(const h of Object.values(s.society.continuity?.households??{}))if(careHomeEligible(s,h))for(const id of h.partners)if(h.status==='active'||!homes.has(id))homes.set(id,h);
  for(const g of Object.values(s.society.continuity?.gestations??{}))if(g.status==='pending')for(const id of g.parents)dependents.add(id);
  for(const r of Object.values(s.technique?.research??{})){if(!research.has(r.owner))research.set(r.owner,[]);research.get(r.owner).push(r);}
  for(const o of Object.values(s.society.continuity?.offers??{}))if(o.status==='pending'){pendingFamily.add(o.from);pendingFamily.add(o.to);}

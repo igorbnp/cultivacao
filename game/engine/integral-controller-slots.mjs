@@ -33,6 +33,7 @@ function hasKnownLineage(s,previous,child){
  return !!child?.traits?.continuityBorn&&child.traits.parents?.includes(previous)&&!!Object.values(s.society?.continuity?.gestations??{}).find(g=>g.child===child.id&&g.status==='born'&&g.knownOutcome?.[previous]);
 }
 export function pendingNPCObligation(s,aid,pending){
+ if(Object.values(s.clanSuccession?.records??{}).some(r=>r.vacancies.some(v=>v.councils.some(c=>c.status==='scheduled'&&c.date>=s.day&&(c.candidate===aid||c.voters.includes(aid))))))return true;
  if(npcAmbitionBusy(s,aid))return true;
  if(s.cast&&(s.regional||s.society?.npcAmbitions)){if((scheduledAdmissionIndex(s,pending).get(aid)??[]).some(r=>r.last>s.day))return true;for(const wrapper of Object.values(pending??{})){const t=wrapper?.action.kind==='routine'?wrapper.current:wrapper;if(taskParticipants(s,t?.action,t?.prepared).some(r=>r.actor===aid&&r.mode==='exclusive'))return true;}}
  if(Object.values(s.society?.contracts??{}).some(c=>c.worker===aid&&c.status==='active')||Object.values(s.enterprise?.contracts??{}).some(c=>c.worker===aid&&c.status==='active'))return true;
