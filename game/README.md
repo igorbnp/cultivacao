@@ -148,3 +148,30 @@ desconhecido permaneceram sem efeito. A mesma campanha foi reaberta e
 a projeção permaneceu idêntica. Xuanhuan teve prova hotseat separada
 com dois protagonistas distintos e avanço conjunto de um dia; não
 prova encontro épico, duas sagas completas ou integração com IA externa.
+
+### Modo rival estratégico (opt-in)
+
+```sh
+node game/play.mjs --new --modo rival --genre xianxia
+node game/play.mjs --resume --modo rival
+```
+
+Você controla p. O segundo protagonista q escolhe compromissos próprios por
+uma política determinística (não um modelo de linguagem nem um narrador
+onisciente). Ele consulta a própria projeção, o histórico canônico da pessoa
+atual e propostas validadas pelo motor. Não vê sua ação, prazo, destino,
+inventário ou segredos. As tarefas dele podem continuar para além do retorno
+da sua vez. A política pode falhar, perder oportunidades, sofrer fome ou
+morrer; nenhuma vitória, descoberta, riqueza ou entrada em instituição é
+automática. Mudar de modo ou reiniciar o aplicativo não reexecuta atos já
+aceitos nem reinicia os objetivos inferíveis da história.
+
+O modo `solo` anterior permanece uma política de subsistência básica;
+`dupla` é controle manual dos dois protagonistas, não autenticação
+remota. Escolha modo explicitamente a cada retomada. Caso o rival pause por
+falta de compromisso válido, é possível reabrir conscientemente em dupla
+para conduzir a situação; não se avança o tempo por omissão fictícia.
+O mestre IA local opcional continua restrito à interpretação/narração do
+jogador e não alimenta a política do rival.
+
+Consulte [RIVAL-PLANNER.md](RIVAL-PLANNER.md) para escopo, evidências e limites.
