@@ -34,7 +34,7 @@ export function scene(v,{compact=false}={}){
   const apprentice=(v.society?.opportunities?.apprenticeships??[]).map(j=>`  ${j.name} [${j.mentor}] — ${j.skill}; experiência ${j.progress}/${j.neededDays} dias.`);
   const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to} | rota ${r.id??'não identificada'}] — ${r.days} dia(s).`+restrictionText(r));
   const institutions=(v.society?.institutions??[]).map(i=>`  ${i.name??i.id} [${i.id}]`);
-  return lines.join('\n')+geoSceneHint(v)+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.clans?'\nClãs e pavilhões: digite "ver clã".':'')+(v.regional?'\nCoordenação regional: digite "ver assentos regionais".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
+  return lines.join('\n')+geoSceneHint(v)+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.clans?'\nClãs e pavilhões: digite "ver clã".':'')+(v.clanMission?'\nMissões institucionais: digite "ver missões".':'')+(v.regional?'\nCoordenação regional: digite "ver assentos regionais".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'')+(v.mystery?'\nExploração regional: digite "ver mistérios" ou "investigar ruínas" no centro regional.':'')+(v.creative?'\nProjetos e artefatos próprios: digite "ver projetos".':'');
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
@@ -113,6 +113,8 @@ export function outcome(o,view=null){
  else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.`;
  else if(r.type==='civic-grant-issued')desc=`Auxílio ${r.petition}: ${r.amount} de ${resourceNames[r.resource]??r.resource} retirados da tesouraria; transporte e entrega local ainda necessários.`;
  else if(r.type==='civic-mandate-granted'||r.type==='civic-mandate-revoked'||r.type==='civic-mandate-declined')desc=`Mandato ${r.petition}: ${r.type==='civic-mandate-granted'?'concedido até dia '+r.endsAt:r.type==='civic-mandate-revoked'?'revogado':'recusado'}.`;
+ else if(r.type==='clan-mission-issued')desc=`Missão ${r.mission}: provisões reais ${resourceLine(r.provided)}; gasto da tesouraria no mercado ${r.expense} moedas; prazo dia ${r.expiresAt}. Não é saque de dinheiro pessoal nem missão já cumprida.`;
+ else if(r.type==='clan-mission-closed')desc=`Missão ${r.mission} encerrada (${r.status}); devolução física ${resourceLine(r.returned)}, despesa registrada ${r.expense} moedas.`;
  else if(r.type==='clan-successor-offered')desc='Designação '+r.offer+' oferecida a '+(view?knownName(view,r.candidate):r.candidate)+'. Aguarda consentimento até dia '+r.expiresAt+'; nenhum título mudou.';
  else if(r.type==='clan-successor-designation')desc=(r.accepted?'Designação aceita':'Designação recusada')+'; nenhum título, posses ou autoridade transferidos.';
  else if(r.type==='clan-death-testified')desc='Testemunho local registrado. A sede conhece a morte e o prazo de luto começa; ainda não houve reconhecimento de sucessor.';
@@ -128,6 +130,8 @@ export function describeAction(x,view=null){
  const person=id=>knownName(view,id),political=geoActionLabel(x,person);
  if(political!==null)return political;
  switch(x.kind){
+  case 'clan-mission-provision':return `Solicitar provisões institucionais para ${x.purpose==='office-duty'?'dever local':'expedição'} em ${x.destination}, ${x.days} dias; tesouraria física e reservas`;
+  case 'clan-mission-close':return `Encerrar missão ${x.mission}, devolver ${x.food} comida e ${x.water} água realmente disponíveis`;
   case 'clan-offer-successor':return 'Oferecer designação sucessória a '+person(x.target)+' (consentimento independente; nenhum título muda)';
   case 'clan-answer-successor':return (x.accept?'Aceitar':'Recusar')+' a própria designação '+x.offer+' (não equivale a assumir o clã)';
   case 'clan-testify-death':return 'Testemunhar pessoalmente na sede de '+x.clan+' a morte observada de '+person(x.leader);
@@ -192,6 +196,7 @@ function observationText(r){
  }
  if(Object.hasOwn(f,'progression.contests'))lines.push(rivalryObservation(f['progression.contests']));
  if(Object.hasOwn(f,'geopolitics'))lines.push(geoObservation(f.geopolitics,f['world.site']));
+ if(Object.hasOwn(f,'clanMission')){const m=f.clanMission;lines.push('Missões próprias:');for(const r of m.records??[])lines.push(`${r.id} — ${r.purpose==='office-duty'?'dever local':'expedição'} para ${r.destination}; ${r.status}; emitida dia ${r.issuedAt}, prazo ${r.expiresAt}; provisões ${resourceLine(r.provided)}, despesa ${r.cost} moedas; ${r.performed?'atividade comprovada dia '+r.performed.day:'atividade ainda não comprovada'}.`);if(!m.records?.length)lines.push('Nenhuma missão registrada.');}
  if(Object.hasOwn(f,'clanSuccession')){
    const known=f.clanSuccession??[];if(!known.length)lines.push('Nenhum conhecimento sucessório institucional disponível nesta visão.');
    for(const c of known){
@@ -202,7 +207,7 @@ function observationText(r){
    }
  }
 
- const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession']);
+ const shown=new Set(['world.site','world.actors','world.routes','world.actor','recentOutcomes','mystery','geopolitics','progression.contests','clanSuccession','clanMission']);
  const other=Object.fromEntries(Object.entries(f).filter(([k])=>!shown.has(k)));
  if(Object.keys(other).length)lines.push(stringify(other));
  return lines.join('\n');
@@ -244,6 +249,9 @@ export const help=`COMANDOS E INTENÇÕES
 :sair         fechar; decisões aceitas permanecem gravadas
 
 Você pode agir por texto, por exemplo:
+  ver missões / provisionar dever por 7 dias
+  provisionar expedição para [destino conhecido] por [dias da rota + 7] dias
+  encerrar missão [ID próprio] devolvendo N comida e N água
   ver sucessão do clã
   designar [membro conhecido presente] como sucessor do clã
   aceitar / recusar designação sucessória [ID próprio]
