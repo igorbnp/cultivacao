@@ -31,7 +31,7 @@ export function scene(v,{compact=false}={}){
   const apprentice=(v.society?.opportunities?.apprenticeships??[]).map(j=>`  ${j.name} [${j.mentor}] — ${j.skill}; experiência ${j.progress}/${j.neededDays} dias.`);
   const routes=(w.routes??[]).map(r=>`  ${r.name} [${r.toSite??r.to}] — ${r.days} dia(s).`);
   const institutions=(v.society?.institutions??[]).map(i=>`  ${i.name??i.id} [${i.id}]`);
-  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'');
+  return lines.join('\n')+section('FAMÍLIA',family)+section('PESSOAS NO LOCAL',near)+section('TRABALHO LOCAL OBSERVADO (requisitos na prévia)',work)+section('APRENDIZADO LOCAL OBSERVADO',apprentice)+section('CAMINHOS',routes)+section('INSTITUIÇÕES CONHECIDAS',institutions)+(v.admissions?'\nAdmissões e compromissos: digite "ver admissões".':'')+(v.socialContinuity?'\nFamília, heranças e memórias: digite "ver família".':'')+(v.governance?'\nPactos e política: digite "ver pactos".':'')+(v.civic?'\nMandatos cívicos: digite "ver mandatos".':'')+(v.logistics?'\nPortais e correio: digite "ver portais".':'');
 }
 export function journal(view){
  const outcomes=view.recentOutcomes??[];
@@ -92,12 +92,21 @@ export function outcome(o,view=null){
  else if(r.type==='compact-offered')desc=`Pacto ${r.compact} oferecido até o dia ${r.expiresAt}; ${r.amountPerInstitution} de ${resourceNames[r.resource]??r.resource} por instituição, durante ${r.months} meses. Aguarda resposta.`;
  else if(r.type==='compact-ratified'||r.type==='compact-declined')desc=`Pacto ${r.compact} ${r.type==='compact-ratified'?'ratificado':'recusado'}. Motivo registrado: ${r.reason}.`;
  else if(r.type==='compact-withdrawn')desc=`Pacto ${r.compact} encerrado por renúncia.`;
+ else if(r.type==='civic-service-delivered'||r.type==='civic-commission-delivered')desc=`Serviço material entregue no sítio ${r.site}: ${r.amount} de ${resourceNames[r.resource]??r.resource}.`;
+ else if(r.type==='civic-petition-filed')desc=`Pedido ${r.petition} apresentado ao conselho para ${r.site}; aguarda consentimento até dia ${r.offerExpiresAt}.`;
+ else if(r.type==='civic-grant-issued')desc=`Auxílio ${r.petition}: ${r.amount} de ${resourceNames[r.resource]??r.resource} retirados da tesouraria; transporte e entrega local ainda necessários.`;
+ else if(r.type==='civic-mandate-granted'||r.type==='civic-mandate-revoked'||r.type==='civic-mandate-declined')desc=`Mandato ${r.petition}: ${r.type==='civic-mandate-granted'?'concedido até dia '+r.endsAt:r.type==='civic-mandate-revoked'?'revogado':'recusado'}.`;
+ else if(r.type==='civic-interrupted')desc=`Ação cívica interrompida: ${r.reason}.`;
  else if(r.type==='governance-interrupted')desc=`Negociação interrompida: ${r.reason}.`; else desc=stringify(r);
  return row(`${interval} | ${label}: ${desc}`);
 }
 export function describeAction(x,view=null){
  const person=id=>knownName(view,id);
  switch(x.kind){
+  case 'civic-service':return `Prestar serviço cívico com ${x.amount} de ${resourceNames[x.resource]??x.resource}`;
+  case 'civic-petition':return `Pedir mandato no sítio ${x.site} por ${x.term} dias (depende de consentimento do conselho)`;
+  case 'civic-grant':return `Solicitar auxílio de ${x.amount} de ${resourceNames[x.resource]??x.resource} no mandato ${x.petition}`;
+  case 'civic-commission':return `Entregar ${x.amount} de ${resourceNames[x.resource]??x.resource} na jurisdição de ${x.petition}`;
   case 'continue-lineage':return 'Continuar a linhagem com '+person(x.target)+' (sem transferência automática de posses, nível ou autoridade)';
   case 'retire-lineage':return 'Encerrar definitivamente esta linhagem';
   case 'talk':return `Conversar com ${person(x.target)} sobre ${x.topic}`;
