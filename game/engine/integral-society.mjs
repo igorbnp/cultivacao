@@ -318,11 +318,12 @@ function processMail(s,m){
 const roadIndexes=new WeakMap();
 // Authored topology is immutable in this lab. Keep references, NOT route-open values.
 function directRoad(s,a,b){let idx=roadIndexes.get(s);if(!idx){idx=new Map();for(const r of Object.values(s.routes))if(r.kind==='road'){for(const k of [r.from+'>'+r.to,r.to+'>'+r.from]){if(!idx.has(k))idx.set(k,[]);idx.get(k).push(r);}}roadIndexes.set(s,idx);}return idx.get(a+'>'+b)?.find(r=>r.open)}
-function dispatchCustody(s,t,from,to,resource,amount,direction){
- const route=directRoad(s,from,to);if(!route||Object.values(s.society.cargo).some(c=>c.institution===t.id&&c.from===from&&c.to===to&&c.resource===resource))return false;
+const cargoKey=(institution,from,to,resource)=>institution+'|'+from+'|'+to+'|'+resource;
+function dispatchCustody(s,t,from,to,resource,amount,direction,pendingCustody){
+ const route=directRoad(s,from,to),key=cargoKey(t.id,from,to,resource);if(!route||pendingCustody.has(key))return false;
  const source=direction==='levy'?s.regions[from].stock:t.treasury;if(!int(source[resource],amount))return false;
  source[resource]-=amount;const id='institution-cargo-'+(++s.society.sequence);
- s.society.cargo[id]={id,institution:t.id,from,to,resource,amount,routeId:route.id,departedAt:s.day,arrivesAt:s.day+route.days,direction};
+ s.society.cargo[id]={id,institution:t.id,from,to,resource,amount,routeId:route.id,departedAt:s.day,arrivesAt:s.day+route.days,direction};pendingCustody.add(key);
  addEvent(s,'institution-cargo-departed',{region:from,institution:t.id,cargo:id,to,resource,amount,arrivesAt:s.day+route.days});return true;
 }
 function transitCustody(s,c){
@@ -331,14 +332,14 @@ function transitCustody(s,c){
  const n=Math.min(c.amount,Math.max(0,max-dst[c.resource]));if(n){dst[c.resource]+=n;c.amount-=n;addEvent(s,'institution-cargo-arrived',{region:c.to,institution:c.institution,cargo:c.id,resource:c.resource,amount:n});}
  if(!c.amount)delete s.society.cargo[c.id];else c.arrivesAt=s.day+1;return c.direction==='relief'&&n>0;
 }
-function monthly(s,t){
+function monthly(s,t,pendingCustody){
  t.lastMaintenance=s.day;t.decisions++;s.society.metrics.decisions++;
  if(t.kind==='polity'){
   // Explicit capacity bound: seat and directly road-connected regions of its polity.
   // Distant regions need route-network administration, not fictional instantaneous control.
   const capital=s.regions[t.region],governed=[capital,...capital.neighbors.map(k=>s.regions[k]).filter(r=>r.polity===t.polity&&directRoad(s,t.region,r.id))],distressed=governed.filter(r=>(r.pressure??0)>30).sort((a,b)=>(b.pressure??0)-(a.pressure??0)||a.id.localeCompare(b.id));
-  for(const r of governed){if((r.pressure??0)>35)continue;for(const k of R){const reserve=Math.floor(r.capacity[k]*.2),n=Math.min(Math.max(0,r.stock[k]-reserve),Math.max(0,Math.floor(r.population/1000)),10000,1000000000-t.treasury[k]);if(n>0){if(r.id===t.region)move(r.stock,t.treasury,k,n);else dispatchCustody(s,t,r.id,t.region,k,n,'levy');}}}
-  for(const r of distressed.slice(0,3))for(const k of ['food','water']){const n=Math.min(t.treasury[k],Math.max(0,r.capacity[k]-r.stock[k]),Math.ceil(r.population/1000),20000);if(n>0){if(r.id===t.region)move(t.treasury,r.stock,k,n);else dispatchCustody(s,t,t.region,r.id,k,n,'relief');}}
+  for(const r of governed){if((r.pressure??0)>35)continue;for(const k of R){const reserve=Math.floor(r.capacity[k]*.2),n=Math.min(Math.max(0,r.stock[k]-reserve),Math.max(0,Math.floor(r.population/1000)),10000,1000000000-t.treasury[k]);if(n>0){if(r.id===t.region)move(r.stock,t.treasury,k,n);else dispatchCustody(s,t,r.id,t.region,k,n,'levy',pendingCustody);}}}
+  for(const r of distressed.slice(0,3))for(const k of ['food','water']){const n=Math.min(t.treasury[k],Math.max(0,r.capacity[k]-r.stock[k]),Math.ceil(r.population/1000),20000);if(n>0){if(r.id===t.region)move(t.treasury,r.stock,k,n);else dispatchCustody(s,t,t.region,r.id,k,n,'relief',pendingCustody);}}
   addEvent(s,'polity-decision',{region:t.region,institution:t.id,governed:governed.length,distressed:distressed.length,policy:distressed.length?'relief-from-treasury':'surplus-levy',scope:'capital-and-direct-roads'});
  }else{
   const r=s.locality.sites[t.site];if(!r)return;for(const k of ['food','water','materials','essence']){const n=Math.min(Math.max(0,r.stock[k]-Math.floor(r.capacity[k]*.2)),k==='materials'?2:4,1000-t.treasury[k]);if(n>0&&r.sectController===t.id)move(r.stock,t.treasury,k,n);}
@@ -453,14 +454,14 @@ function npcChoices(s,occupied){
   a.energy--;a.traits.workDays=(a.traits.workDays??0)+1;a.traits.lastChoice={day:s.day,kind:'work-for-subsistence',profession:offer.profession,coin:d.coin,food:d.food,water:d.water,output};s.society.metrics.npcWorkDays++;
  }
 }
-export function tickSociety(s,days=1){
+export function tickSociety(s,days=1,{deferLocality=false}={}){
  if(!s.society?.initialized)initSociety(s);if(s.society.lastTick>=s.day)return s;
- s.society.lastTick=s.day;estates(s);let macroChanged=false;for(const c of Object.values(s.society.cargo))if(transitCustody(s,c))macroChanged=true;
+ s.society.lastTick=s.day;estates(s);let macroChanged=false,pendingCustody=null;for(const c of Object.values(s.society.cargo))if(transitCustody(s,c))macroChanged=true;
  for(const t of Object.values(s.society.institutions)){if(t.status!=='active')continue;succession(s,t);if(t.status!=='active')continue;
   for(const k of t.members){const a=s.actors[k];if(a&&!a.alive&&a.faction===t.id){a.formerFaction=t.id;a.faction=null;}}
   t.members=t.members.filter(k=>alive(s,k));if(t.kind==='sect')for(const k of t.members){const a=s.actors[k];if(a.site!==t.site||a.travel)continue;for(const r of ['food','water'])if(a.inventory[r]<2&&t.treasury[r]>0)move(t.treasury,a.inventory,r,1);}
-  if(s.day-t.lastMaintenance>=30){monthly(s,t);if(t.kind==='polity')macroChanged=true;}}
- for(const m of Object.values(s.society.messages))processMail(s,m);npcChoices(s,advanceContracts(s));if(macroChanged)reconcileLocality(s);
+  if(s.day-t.lastMaintenance>=30){if(t.kind==='polity'&&!pendingCustody)pendingCustody=new Set(Object.values(s.society.cargo).map(c=>cargoKey(c.institution,c.from,c.to,c.resource)));monthly(s,t,pendingCustody);if(t.kind==='polity')macroChanged=true;}}
+ for(const m of Object.values(s.society.messages))processMail(s,m);npcChoices(s,advanceContracts(s));if(macroChanged&&!deferLocality)reconcileLocality(s);
  s.society.metrics.named=Object.keys(s.actors).length;return s;
 }
 export function householdTransfers(s,aid,fromDay=s.day,toDay=s.day){return s.events.filter(e=>e.kind==='family-ration'&&e.day>=fromDay&&e.day<=toDay&&(e.from===aid||e.to===aid)).map(e=>({day:e.day,from:e.from,to:e.to,resource:e.resource,amount:e.amount}));}

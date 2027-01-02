@@ -126,7 +126,7 @@ function advancePending(st){
    }
    return true;
   },onDay:(world)=>{
-   if(integratedState(world))tickSocialContinuity(world);tickSociety(world,1);tickProgression(world);tickEnterprise(world);tickTechnique(world);tickIntegrated(world);
+   if(integratedState(world))tickSocialContinuity(world);tickSociety(world,1,{deferLocality:true});tickProgression(world);tickEnterprise(world);tickTechnique(world);tickIntegrated(world);
    for(const k of IDs){const a=world.actors[k],wrapper=st.pending[k],t=activeTask(wrapper);
     if(t&&ADMISSION_KINDS.includes(t.action.kind)){afterAdmissionDay(world,t);if(t.admissionInterrupted){t.dueDay=world.day;wrapper.dueDay=world.day;}}
     if(t?.action.kind==='rest'&&a.alive&&!a.travel&&a.traits.foodMissed===0&&a.traits.waterMissed===0){
@@ -162,14 +162,22 @@ function check(st){
  }
  if(st.journal.length&&st.journal.at(-1).stateHash!==st.stateHash)throw Error('Final state mismatch.');
 }
-export function createCampaign({seed=20270103,save=null,world=null,prologueYears=16,genre,ruleset='v6'}={}){
+export function createCampaign({seed=20270103,save=null,saveJSON,world=null,prologueYears=16,genre,ruleset='v6'}={}){
  if(!['v6','integrated'].includes(ruleset))throw Error('Unknown ruleset');
  let st;
- if(save){if(genre!==undefined&&save.world?.genreProfile?.id!==genre)throw Error('Genre profile is selected only at fresh genesis; cannot change an existing save.');if(save.version!==4)throw Error('Incompatible save: V4 has site-scoped custody; preserve and open older saves in their original version.');check(save);st=clone(save);}
+ // A string cannot alias caller-owned mutable objects. Parse and validate it
+ // here exactly once, then transfer exclusive ownership of the parsed state
+ // to the engine. The ordinary object API still clones untrusted input.
+ if(saveJSON!==undefined){
+  if(save!==null||world!==null||typeof saveJSON!=='string')throw TypeError('Choose canonical save JSON or an object, not both.');
+  try{save=JSON.parse(saveJSON)}catch{throw Error('Invalid save JSON.');}
+  if(!rec(save))throw Error('Save JSON is not canonical.');
+ }
+ if(save){if(genre!==undefined&&save.world?.genreProfile?.id!==genre)throw Error('Genre profile is selected only at fresh genesis; cannot change an existing save.');if(save.version!==4)throw Error('Incompatible save: V4 has site-scoped custody; preserve and open older saves in their original version.');check(save);st=saveJSON===undefined?clone(save):save;}
  else{
   if(!integer(prologueYears,0,100))throw TypeError('Invalid prologue');
   const w=world?clone(world):createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(w);initSociety(w);initProgression(w);initEnterprise(w);initTechnique(w);initGathering(w);initGenre(w,genre??w.genreProfile?.id);if(ruleset==='integrated')initIntegrated(w);
-  if(prologueYears)advanceWorld(w,365*prologueYears,{onDay:s=>{if(integratedState(s))tickSocialContinuity(s);tickSociety(s,1);tickProgression(s);tickEnterprise(s);tickTechnique(s);tickIntegrated(s)}});
+  if(prologueYears)advanceWorld(w,365*prologueYears,{onDay:s=>{if(integratedState(s))tickSocialContinuity(s);tickSociety(s,1,{deferLocality:true});tickProgression(s);tickEnterprise(s);tickTechnique(s);tickIntegrated(s)}});
   st={version:4,revision:0,prologueYears,world:w,pending:{p:null,q:null},outcomes:{p:[],q:[]},journal:[]};
   st.initialHash=st.stateHash=digest(st);check(st);
  }
@@ -202,11 +210,14 @@ export function createCampaign({seed=20270103,save=null,world=null,prologueYears
    }
   }
  }
- return {controller,summary:()=>({seed:st.world.seed,genre:st.world.genreProfile?.id??'xianxia',revision:st.revision,day:st.world.day,year:Math.floor(st.world.day/365),worlds:Object.keys(st.world.worlds).length,polities:Object.keys(st.world.polities).length,regions:Object.keys(st.world.regions).length,sites:Object.keys(st.world.locality?.sites??{}).length,population:populationTotal(st.world),actors:IDs.map(k=>({id:k,alive:st.world.actors[k].alive,pending:!!st.pending[k]}))}),save:()=>clone(st)};
+ // Check canonical bytes *after* all loader initialization, not just before
+ // validation: future load-time mutations must never become implicit migration.
+ if(saveJSON!==undefined&&JSON.stringify(st)!==saveJSON)throw Error('Save JSON is not canonical.');
+ return {controller,summary:()=>({seed:st.world.seed,genre:st.world.genreProfile?.id??'xianxia',revision:st.revision,day:st.world.day,year:Math.floor(st.world.day/365),worlds:Object.keys(st.world.worlds).length,polities:Object.keys(st.world.polities).length,regions:Object.keys(st.world.regions).length,sites:Object.keys(st.world.locality?.sites??{}).length,population:populationTotal(st.world),actors:IDs.map(k=>({id:k,alive:st.world.actors[k].alive,pending:!!st.pending[k]}))}),save:()=>clone(st),saveJSON:()=>JSON.stringify(st),lastCommitted:aid=>{if(!IDs.includes(aid))throw Error('Unknown protagonist.');const r=st.journal.findLast(x=>x.actor===aid);if(!r)return null;const {requestId,action,expectedRevision,receipt}=r;return clone({requestId,action,expectedRevision,receipt});}};
 }
 export function simulateHorizon({seed=20270103,years=100,genre}={}){
  if(!integer(years,1,500))throw Error('Bounded benchmark years 1..500.');
- let s=createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(s);initSociety(s);initProgression(s);initEnterprise(s);initTechnique(s);initGathering(s);initGenre(s,genre??s.genreProfile?.id);const initial=totals(s),populationInitial=populationTotal(s),t=performance.now();advanceWorld(s,365*years,{onDay:v=>{tickSociety(v,1);tickProgression(v);tickEnterprise(v);tickTechnique(v)}});
+ let s=createWorld({seed,...(genre===undefined?{}:{genre})});initLocality(s);initSociety(s);initProgression(s);initEnterprise(s);initTechnique(s);initGathering(s);initGenre(s,genre??s.genreProfile?.id);const initial=totals(s),populationInitial=populationTotal(s),t=performance.now();advanceWorld(s,365*years,{onDay:v=>{tickSociety(v,1,{deferLocality:true});tickProgression(v);tickEnterprise(v);tickTechnique(v)}});
  if(!validateWorld(s)||!validateLocality(s)||!validateSociety(s)||!validateProgression(s)||!validateEnterprise(s)||!validateTechnique(s)||!validateGather(s)||!validateGenre(s))throw Error('Invalid world after horizon.');
  const final=totals(s),populationFinal=populationTotal(s);const resourceLedger=Object.fromEntries(Object.keys(initial).map(k=>[k,final[k]-initial[k]===s.metrics.created[k]-s.metrics.consumed[k]-s.metrics.lost[k]]));
  return {seed,years,day:s.day,populationInitial,populationFinal,populationLedger:populationFinal-populationInitial===s.metrics.births-s.metrics.deaths,resourceLedger,namedActors:Object.keys(s.actors).length,institutions:Object.keys(s.society.institutions).length,retainedEvents:s.events.length,archive:s.archive,elapsedMs:performance.now()-t,rssBytes:process.memoryUsage().rss,saveBytes:Buffer.byteLength(JSON.stringify(s)),worlds:Object.keys(s.worlds).length,polities:Object.keys(s.polities).length,regions:Object.keys(s.regions).length,sites:Object.keys(s.locality?.sites??{}).length,initial,final,metrics:s.metrics,world:s};

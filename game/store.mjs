@@ -93,18 +93,14 @@ function configure(db) {
  if(db.prepare('PRAGMA synchronous').get().synchronous!==3)throw Error('Unable to enable SQLite EXTRA synchronization.');
 }
 function stateRow(campaign) {
- const save=campaign.save(), state=JSON.stringify(save);
- if(!Number.isSafeInteger(save.revision)||save.revision<0)throw Error('Invalid engine revision.');
- return {revision:save.revision,digest:SHA(state),state};
+ const revision=campaign.summary().revision,state=campaign.saveJSON();
+ if(!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid engine revision.');
+ return {revision,digest:SHA(state),state};
 }
 function unpack(row, genre) {
  if(!row||!Number.isSafeInteger(row.revision)||row.revision<0||typeof row.state!=='string'||SHA(row.state)!==row.digest)throw Error('Corrupt durable campaign (digest/revision).');
- let save;try{save=JSON.parse(row.state);}catch{throw Error('Corrupt durable campaign JSON.');}
- if(save?.revision!==row.revision)throw Error('Durable revision does not match engine state.');
- const game=createCampaign({save,ruleset:'integrated',...(genre===undefined?{}:{genre})});
- // The engine can reject old incompatible saves. Do not silently transform them here.
- const reencoded=JSON.stringify(game.save());
- if(reencoded!==row.state)throw Error('Engine load changed saved state; explicit migration required.');
+ const game=createCampaign({saveJSON:row.state,ruleset:'integrated',...(genre===undefined?{}:{genre})});
+ if(game.summary().revision!==row.revision)throw Error('Durable revision does not match engine state.');
  return game;
 }
 function verifySchema(db) {
@@ -121,10 +117,8 @@ function initialCampaign({seed,prologueYears,genre,importFrom}) {
   if(!fs.lstatSync(importFrom).isFile())throw Error('Legacy import must be a regular file.');
   let source;try{source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(fs.readFileSync(importFrom));}
   catch(e){throw Error('Unable to read legacy save as strict UTF-8; preserve the original.',{cause:e});}
-  let save;try{save=JSON.parse(source);}catch{throw Error('Invalid legacy JSON; preserve the original.');}
-  const game=createCampaign({save,ruleset:'integrated',...(genre===undefined?{}:{genre})});
-  if(JSON.stringify(game.save())!==source.trim())throw Error('Legacy save is not canonical engine JSON; preserve it and use an explicit validated conversion.');
-  return game;
+  try{return createCampaign({saveJSON:source.trim(),ruleset:'integrated',...(genre===undefined?{}:{genre})});}
+  catch(e){if(e.message==='Invalid save JSON.')throw Error('Invalid legacy JSON; preserve the original.');if(e.message==='Save JSON is not canonical.')throw Error('Legacy save is not canonical engine JSON; preserve it and use an explicit validated conversion.');throw e;}
  }
  return createCampaign({seed,prologueYears,genre,ruleset:'integrated'});
 }
@@ -235,13 +229,7 @@ export async function openStore({path:input,seed,prologueYears,genre,importFrom,
    try{return structuredClone(latest().controller(actor).preview(action));}
    finally{cache=null;version=null;}
   },
-  lastCommitted(actor){
-   const game=latest();game.controller(actor); // validates the already-authorized controller ID
-   const item=game.save().journal.findLast(r=>r.actor===actor);
-   if(!item)return null;
-   const {requestId,action,expectedRevision,receipt}=item;
-   return structuredClone({requestId,action,expectedRevision,receipt});
-  },
+  lastCommitted(actor){return latest().lastCommitted(actor);},
   submit(actor,action,rev,id){
    requireOpen();
    let begun=false, commitAttempted=false;
